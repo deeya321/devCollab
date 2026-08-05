@@ -295,6 +295,19 @@ const searchProjects = asyncHandler(async (req, res) => {
 
 });
 
+const getMyProjects = asyncHandler(async (req, res) => {
+
+    const projects = await Project.find({
+        owner: req.user._id,
+    });
+
+    res.status(200).json({
+        success: true,
+        projects,
+    });
+
+});
+
 module.exports = {
     createProject,
     getAllProjects,
@@ -304,4 +317,5 @@ module.exports = {
     toggleLike,
     toggleBookmark,
     searchProjects,
+    getMyProjects,
 };

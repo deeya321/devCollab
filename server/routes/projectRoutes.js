@@ -12,6 +12,7 @@ const {
     toggleLike,
     toggleBookmark,
     searchProjects,
+    getMyProjects,
 } = require("../controllers/projectController");
 
 router.post("/create", isAuthenticated, createProject);
@@ -19,6 +20,8 @@ router.post("/create", isAuthenticated, createProject);
 router.get("/", getAllProjects);
 
 router.get("/search", searchProjects);
+
+router.get("/my-projects", isAuthenticated, getMyProjects);
 
 router.get("/:id", getProjectById);
 

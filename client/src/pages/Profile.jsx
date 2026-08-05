@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import api from "../services/api";
 
 const Profile = () => {
-
+    
     const [formData, setFormData] = useState({
         fullName: "",
         bio: "",
