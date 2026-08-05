@@ -181,7 +181,9 @@ const toggleLike = asyncHandler(async (req, res) => {
         throw new ErrorHandler("Project not found", 404);
     }
 
-    const alreadyLiked = project.likes.includes(req.user._id);
+    const alreadyLiked = project.likes.some(
+        (id) => id.toString() === req.user._id.toString()
+    );
 
     if (alreadyLiked) {
 
@@ -194,6 +196,8 @@ const toggleLike = asyncHandler(async (req, res) => {
         return res.status(200).json({
             success: true,
             message: "Project unliked",
+            likesCount: project.likes.length,
+            liked: false,
         });
     }
 
@@ -204,6 +208,8 @@ const toggleLike = asyncHandler(async (req, res) => {
     res.status(200).json({
         success: true,
         message: "Project liked",
+        likesCount: project.likes.length,
+        liked: true,
     });
 
 });
@@ -216,8 +222,9 @@ const toggleBookmark = asyncHandler(async (req, res) => {
         throw new ErrorHandler("Project not found", 404);
     }
 
-    const alreadyBookmarked = project.bookmarks.includes(req.user._id);
-
+    const alreadyBookmarked = project.bookmarks.some(
+        (id) => id.toString() === req.user._id.toString()
+    );
     if (alreadyBookmarked) {
 
         project.bookmarks = project.bookmarks.filter(
@@ -229,6 +236,8 @@ const toggleBookmark = asyncHandler(async (req, res) => {
         return res.status(200).json({
             success: true,
             message: "Bookmark removed",
+            bookmarksCount: project.bookmarks.length,
+            bookmarked: false,
         });
     }
 
@@ -239,6 +248,8 @@ const toggleBookmark = asyncHandler(async (req, res) => {
     res.status(200).json({
         success: true,
         message: "Project bookmarked",
+        bookmarksCount: project.bookmarks.length,
+        bookmarked: true,
     });
 
 });
@@ -273,8 +284,8 @@ const searchProjects = asyncHandler(async (req, res) => {
             },
         ],
     })
-    .populate("owner", "fullName username")
-    .populate("collaborators", "fullName username");
+        .populate("owner", "fullName username")
+        .populate("collaborators", "fullName username");
 
     res.status(200).json({
         success: true,
@@ -294,4 +305,3 @@ module.exports = {
     toggleBookmark,
     searchProjects,
 };
-    

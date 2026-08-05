@@ -48,7 +48,12 @@ const updateProfile = async (req, res) => {
 
         if (fullName) user.fullName = fullName;
         if (bio) user.bio = bio;
-        if (skills) user.skills = skills;
+        if (skills) {
+    user.skills = skills
+        .split(",")
+        .map(skill => skill.trim())
+        .filter(skill => skill.length > 0);
+}
         if (github) user.github = github;
         if (linkedin) user.linkedin = linkedin;
         if (portfolio) user.portfolio = portfolio;
