@@ -308,6 +308,19 @@ const getMyProjects = asyncHandler(async (req, res) => {
 
 });
 
+const getBookmarkedProjects = asyncHandler(async (req, res) => {
+
+    const projects = await Project.find({
+        bookmarks: req.user._id,
+    }).populate("owner", "fullName");
+
+    res.status(200).json({
+        success: true,
+        projects,
+    });
+
+});
+
 module.exports = {
     createProject,
     getAllProjects,
@@ -318,4 +331,5 @@ module.exports = {
     toggleBookmark,
     searchProjects,
     getMyProjects,
+    getBookmarkedProjects
 };

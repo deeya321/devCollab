@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import api from "../services/api";
 
 const Profile = () => {
-    
+
     const [formData, setFormData] = useState({
         fullName: "",
         bio: "",
@@ -11,6 +11,9 @@ const Profile = () => {
         linkedin: "",
         portfolio: "",
     });
+
+    const [loading, setLoading] = useState(true);
+    const [saving, setSaving] = useState(false);
 
     useEffect(() => {
         fetchProfile();
@@ -25,7 +28,7 @@ const Profile = () => {
             setFormData({
                 fullName: res.data.user.fullName || "",
                 bio: res.data.user.bio || "",
-              skills: res.data.user.skills?.join(", ") || "",
+                skills: res.data.user.skills?.join(", ") || "",
                 github: res.data.user.github || "",
                 linkedin: res.data.user.linkedin || "",
                 portfolio: res.data.user.portfolio || "",
@@ -34,6 +37,10 @@ const Profile = () => {
         } catch (error) {
 
             console.log(error);
+
+        } finally {
+
+            setLoading(false);
 
         }
 
@@ -50,98 +57,175 @@ const Profile = () => {
 
     const handleSubmit = async (e) => {
 
-    e.preventDefault();
+        e.preventDefault();
 
-    try {
+        try {
 
-        const res = await api.put("/users/update", formData);
+            setSaving(true);
 
-        alert(res.data.message);
+            const res = await api.put("/users/update", formData);
 
-    } catch (error) {
+            alert(res.data.message);
 
-        console.log(error);
+        } catch (error) {
 
-        alert(error.response?.data?.message || "Something went wrong");
+            console.log(error);
+
+            alert(
+                error.response?.data?.message ||
+                "Something went wrong"
+            );
+
+        } finally {
+
+            setSaving(false);
+
+        }
+
+    };
+
+    if (loading) {
+
+        return (
+            <div className="min-h-screen bg-gray-100 flex justify-center items-center">
+                <p className="text-xl text-gray-600">
+                    Loading profile...
+                </p>
+            </div>
+        );
 
     }
 
-};
-
     return (
 
-        <div className="min-h-screen bg-gray-100 flex justify-center p-10">
+        <div className="min-h-screen bg-gray-100 p-8">
 
-            <div className="bg-white shadow-lg rounded-xl p-8 w-full max-w-2xl">
+            <div className="max-w-3xl mx-auto">
 
-                <h1 className="text-3xl font-bold mb-6">
-                    My Profile
-                </h1>
+                <div className="mb-8">
 
-                <form className="space-y-5" onSubmit={handleSubmit}>
+                    <h1 className="text-4xl font-bold text-gray-800">
+                        My Profile
+                    </h1>
 
-                    <input
-                        type="text"
-                        name="fullName"
-                        placeholder="Full Name"
-                        value={formData.fullName}
-                        onChange={handleChange}
-                        className="w-full border p-3 rounded-lg"
-                    />
+                    <p className="text-gray-500 mt-2">
+                        Tell other developers about yourself
+                    </p>
 
-                    <textarea
-                        name="bio"
-                        placeholder="Bio"
-                        rows="4"
-                        value={formData.bio}
-                        onChange={handleChange}
-                        className="w-full border p-3 rounded-lg"
-                    />
+                </div>
 
-                    <input
-                        type="text"
-                        name="skills"
-                        placeholder="Skills"
-                        value={formData.skills}
-                        onChange={handleChange}
-                        className="w-full border p-3 rounded-lg"
-                    />
+                <div className="bg-white rounded-2xl shadow-lg p-8">
 
-                    <input
-                        type="text"
-                        name="github"
-                        placeholder="GitHub"
-                        value={formData.github}
-                        onChange={handleChange}
-                        className="w-full border p-3 rounded-lg"
-                    />
-
-                    <input
-                        type="text"
-                        name="linkedin"
-                        placeholder="LinkedIn"
-                        value={formData.linkedin}
-                        onChange={handleChange}
-                        className="w-full border p-3 rounded-lg"
-                    />
-
-                    <input
-                        type="text"
-                        name="portfolio"
-                        placeholder="Portfolio"
-                        value={formData.portfolio}
-                        onChange={handleChange}
-                        className="w-full border p-3 rounded-lg"
-                    />
-
-                    <button
-                        type="submit"
-                        className="bg-cyan-500 text-white px-6 py-3 rounded-lg hover:bg-cyan-600"
+                    <form
+                        className="space-y-6"
+                        onSubmit={handleSubmit}
                     >
-                        Update Profile
-                    </button>
 
-                </form>
+                        <div>
+
+                            <label className="block text-sm font-semibold text-gray-700 mb-2">
+                                Full Name
+                            </label>
+
+                            <input
+                                type="text"
+                                name="fullName"
+                                placeholder="Your full name"
+                                value={formData.fullName}
+                                onChange={handleChange}
+                                className="w-full border border-gray-300 p-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                            />
+
+                        </div>
+
+                        <div>
+
+                            <label className="block text-sm font-semibold text-gray-700 mb-2">
+                                Bio
+                            </label>
+
+                            <textarea
+                                name="bio"
+                                placeholder="Tell us a little about yourself..."
+                                rows="4"
+                                value={formData.bio}
+                                onChange={handleChange}
+                                className="w-full border border-gray-300 p-3 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                            />
+
+                        </div>
+
+                        <div>
+
+                            <label className="block text-sm font-semibold text-gray-700 mb-2">
+                                Skills
+                            </label>
+
+                            <input
+                                type="text"
+                                name="skills"
+                                placeholder="React, Node.js, MongoDB, C++"
+                                value={formData.skills}
+                                onChange={handleChange}
+                                className="w-full border border-gray-300 p-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                            />
+
+                            <p className="text-sm text-gray-400 mt-1">
+                                Separate skills with commas
+                            </p>
+
+                        </div>
+
+                        <div className="border-t pt-6">
+
+                            <h2 className="text-xl font-bold text-gray-800 mb-4">
+                                Social Links
+                            </h2>
+
+                            <div className="space-y-4">
+
+                                <input
+                                    type="text"
+                                    name="github"
+                                    placeholder="GitHub profile URL"
+                                    value={formData.github}
+                                    onChange={handleChange}
+                                    className="w-full border border-gray-300 p-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                                />
+
+                                <input
+                                    type="text"
+                                    name="linkedin"
+                                    placeholder="LinkedIn profile URL"
+                                    value={formData.linkedin}
+                                    onChange={handleChange}
+                                    className="w-full border border-gray-300 p-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                                />
+
+                                <input
+                                    type="text"
+                                    name="portfolio"
+                                    placeholder="Portfolio URL"
+                                    value={formData.portfolio}
+                                    onChange={handleChange}
+                                    className="w-full border border-gray-300 p-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                                />
+
+                            </div>
+
+                        </div>
+
+                        <button
+                            type="submit"
+                            disabled={saving}
+                            className="w-full bg-cyan-500 hover:bg-cyan-600 disabled:bg-gray-400 text-white font-semibold py-3 rounded-lg transition"
+                        >
+                            {saving ? "Saving..." : "Update Profile"}
+                        </button>
+
+                    </form>
+
+                </div>
 
             </div>
 

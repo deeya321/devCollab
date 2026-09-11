@@ -8,6 +8,10 @@ import Projects from "./pages/Projects";
 import CreateProject from "./pages/CreateProject";
 import Navbar from "./components/Navbar";
 import MyRequests from "./pages/MyRequests";
+import MyProjects from "./pages/MyProjects";
+import EditProject from "./pages/EditProject";
+import ProjectDetails from "./pages/ProjectDetails";
+import Bookmarks from "./pages/Bookmarks";
 function App() {
     return (
         <>
@@ -30,12 +34,24 @@ function App() {
                 <Route path="/projects" element={<ProtectedRoute>
                     <Projects />
                 </ProtectedRoute>} />
+                <Route
+                    path="/bookmarks"
+                    element={<Bookmarks />}
+                />
 
                 <Route path="/create-project" element={<ProtectedRoute>
                     <CreateProject />
                 </ProtectedRoute>} />
                 <Route path="/my-requests" element={<MyRequests />} />
-
+                <Route path="/my-projects" element={<MyProjects />} />
+                <Route
+                    path="/edit-project/:id"
+                    element={<EditProject />}
+                />
+                <Route
+                    path="/project/:id"
+                    element={<ProjectDetails />}
+                />
             </Routes>
         </>
 

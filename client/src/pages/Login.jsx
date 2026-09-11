@@ -1,25 +1,43 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import api from "../services/api";
 import { useAuth } from "../context/AuthContext";
+
 const Login = () => {
+
     const navigate = useNavigate();
     const { login } = useAuth();
+
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
-    
+
     const handleLogin = async (e) => {
+
         e.preventDefault();
+
         try {
-            const response = await api.post("/auth/login", { email, password });
-             login(
+
+            const response = await api.post("/auth/login", {
+                email,
+                password
+            });
+
+            login(
                 response.data.user,
                 response.data.token
             );
+
             navigate("/");
+
         } catch (error) {
-            error.response?.data?.message || "Login Failed"
+
+            alert(
+                error.response?.data?.message ||
+                "Login Failed"
+            );
+
         }
+
     };
 
     return (
@@ -32,7 +50,10 @@ const Login = () => {
                     Login
                 </h1>
 
-                <form onSubmit={handleLogin}  className="space-y-4">
+                <form
+                    onSubmit={handleLogin}
+                    className="space-y-4"
+                >
 
                     <input
                         type="email"
@@ -51,12 +72,23 @@ const Login = () => {
                     />
 
                     <button
+                        type="submit"
                         className="w-full bg-cyan-500 hover:bg-cyan-600 text-white py-3 rounded-lg"
                     >
                         Login
                     </button>
 
                 </form>
+
+                <p className="text-gray-400 text-center mt-6">
+                    Don't have an account?{" "}
+                    <Link
+                        to="/register"
+                        className="text-cyan-400 hover:text-cyan-300"
+                    >
+                        Register
+                    </Link>
+                </p>
 
             </div>
 
@@ -67,3 +99,4 @@ const Login = () => {
 };
 
 export default Login;
+

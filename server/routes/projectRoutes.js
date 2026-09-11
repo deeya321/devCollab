@@ -13,6 +13,7 @@ const {
     toggleBookmark,
     searchProjects,
     getMyProjects,
+    getBookmarkedProjects
 } = require("../controllers/projectController");
 
 router.post("/create", isAuthenticated, createProject);
@@ -20,6 +21,8 @@ router.post("/create", isAuthenticated, createProject);
 router.get("/", getAllProjects);
 
 router.get("/search", searchProjects);
+
+router.get("/bookmarks", isAuthenticated, getBookmarkedProjects);
 
 router.get("/my-projects", isAuthenticated, getMyProjects);
 

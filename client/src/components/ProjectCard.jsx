@@ -1,9 +1,14 @@
 import api from "../services/api";
 import { useState } from "react";
 import { useAuth } from "../context/AuthContext";
+import { Link } from "react-router-dom";
+
 const ProjectCard = ({ project }) => {
+
     const { user } = useAuth();
+
     const [likes, setLikes] = useState(project.likes.length);
+
     const [liked, setLiked] = useState(
         project.likes.includes(user?._id)
     );
@@ -23,6 +28,8 @@ const ProjectCard = ({ project }) => {
             const res = await api.put(`/projects/like/${project._id}`);
 
             setLikes(res.data.likesCount);
+
+            setLiked(!liked);
 
         } catch (error) {
 
@@ -49,23 +56,28 @@ const ProjectCard = ({ project }) => {
         }
 
     };
+
     const handleCollaborate = async () => {
 
         try {
 
             const res = await api.post("/collaboration/send", {
-    projectId: project._id,
-});
+                projectId: project._id,
+            });
 
             alert(res.data.message);
 
         } catch (error) {
 
-            alert(error.response?.data?.message || "Something went wrong");
+            alert(
+                error.response?.data?.message ||
+                "Something went wrong"
+            );
 
         }
 
     };
+
     return (
 
         <div className="bg-white rounded-2xl shadow-md p-6 hover:shadow-xl transition duration-300">
@@ -82,7 +94,11 @@ const ProjectCard = ({ project }) => {
 
                 <span className="bg-cyan-100 text-cyan-700 px-3 py-1 rounded-full text-sm font-semibold">
 
-                    {project.techStack}
+                    {
+                        Array.isArray(project.techStack)
+                            ? project.techStack.join(", ")
+                            : project.techStack
+                    }
 
                 </span>
 
@@ -102,50 +118,75 @@ const ProjectCard = ({ project }) => {
 
             <div className="flex justify-between mt-6">
 
-                <button className="hover:scale-110 transition" onClick={handleLike}>
-                    ❤️ {likes}
+                <button
+                    className="hover:scale-110 transition"
+                    onClick={handleLike}
+                >
+                    {liked ? "❤️" : "🤍"} {likes}
                 </button>
 
-                <button className="hover:scale-110 transition" onClick={handleBookmark}>
-                    🔖 {bookmarks}
+                <button
+                    className="hover:scale-110 transition"
+                    onClick={handleBookmark}
+                >
+                    {bookmarked ? "🔖" : "📑"} {bookmarks}
                 </button>
 
             </div>
 
-            <div className="flex gap-4 mt-6">
+            <div className="flex flex-wrap gap-3 mt-6">
 
-                <a
-                    href={project.githubLink}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="bg-gray-900 text-white px-4 py-2 rounded-lg"
+                <Link
+                    to={`/project/${project._id}`}
+                    className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg"
                 >
-                    GitHub
-                </a>
-
-                <a
-                    href={project.liveLink}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="bg-cyan-500 text-white px-4 py-2 rounded-lg"
-                >
-                    Live Demo
-                </a>
+                    View Details
+                </Link>
 
                 {
-                    project.owner?._id !== user?._id && (
+                    project.githubLink && (
 
-                        <button
-                            onClick={handleCollaborate}
-                            className="w-full mt-4 bg-green-500 hover:bg-green-600 text-white py-2 rounded-lg"
+                        <a
+                            href={project.githubLink}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="bg-gray-900 text-white px-4 py-2 rounded-lg"
                         >
-                            Request Collaboration
-                        </button>
+                            GitHub
+                        </a>
+
+                    )
+                }
+
+                {
+                    project.liveLink && (
+
+                        <a
+                            href={project.liveLink}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="bg-cyan-500 text-white px-4 py-2 rounded-lg"
+                        >
+                            Live Demo
+                        </a>
 
                     )
                 }
 
             </div>
+
+            {
+                project.owner?._id !== user?._id && (
+
+                    <button
+                        onClick={handleCollaborate}
+                        className="w-full mt-4 bg-green-500 hover:bg-green-600 text-white py-2 rounded-lg"
+                    >
+                        Request Collaboration
+                    </button>
+
+                )
+            }
 
         </div>
 

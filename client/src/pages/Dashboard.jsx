@@ -13,9 +13,7 @@ const Dashboard = () => {
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-
         fetchDashboard();
-
     }, []);
 
     const fetchDashboard = async () => {
@@ -39,49 +37,112 @@ const Dashboard = () => {
     };
 
     if (loading) {
+
         return (
-            <div className="flex justify-center items-center h-screen text-xl">
-                Loading...
+            <div className="min-h-screen bg-gray-100 flex justify-center items-center">
+                <div className="text-xl text-gray-600">
+                    Loading dashboard...
+                </div>
             </div>
         );
+
     }
+
+    const cards = [
+        {
+            title: "Projects",
+            value: stats.totalProjects,
+            icon: "📁",
+            description: "Projects you've created",
+        },
+        {
+            title: "Collaborations",
+            value: stats.collaborations,
+            icon: "🤝",
+            description: "Projects you're collaborating on",
+        },
+        {
+            title: "Likes Received",
+            value: stats.likesReceived,
+            icon: "❤️",
+            description: "Likes on your projects",
+        },
+        {
+            title: "Bookmarks",
+            value: stats.bookmarksReceived,
+            icon: "🔖",
+            description: "Bookmarks on your projects",
+        },
+    ];
 
     return (
 
         <div className="min-h-screen bg-gray-100 p-8">
 
-            <h1 className="text-4xl font-bold mb-8">
-                Dashboard
-            </h1>
+            <div className="max-w-7xl mx-auto">
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                <div className="mb-10">
 
-                <div className="bg-white rounded-xl shadow-md p-6">
-                    <h2 className="text-gray-500">Projects</h2>
-                    <p className="text-4xl font-bold mt-3">
-                        {stats.totalProjects}
+                    <h1 className="text-4xl font-bold text-gray-800">
+                        Dashboard
+                    </h1>
+
+                    <p className="text-gray-500 mt-2">
+                        Track your projects and collaborations
                     </p>
+
                 </div>
 
-                <div className="bg-white rounded-xl shadow-md p-6">
-                    <h2 className="text-gray-500">Collaborations</h2>
-                    <p className="text-4xl font-bold mt-3">
-                        {stats.collaborations}
-                    </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+
+                    {cards.map((card) => (
+
+                        <div
+                            key={card.title}
+                            className="bg-white rounded-2xl shadow-md p-6 hover:shadow-xl transition duration-300"
+                        >
+
+                            <div className="flex justify-between items-start">
+
+                                <div>
+
+                                    <p className="text-gray-500 font-medium">
+                                        {card.title}
+                                    </p>
+
+                                    <p className="text-4xl font-bold text-gray-800 mt-3">
+                                        {card.value}
+                                    </p>
+
+                                </div>
+
+                                <div className="text-3xl">
+                                    {card.icon}
+                                </div>
+
+                            </div>
+
+                            <p className="text-sm text-gray-400 mt-4">
+                                {card.description}
+                            </p>
+
+                        </div>
+
+                    ))}
+
                 </div>
 
-                <div className="bg-white rounded-xl shadow-md p-6">
-                    <h2 className="text-gray-500">Likes Received</h2>
-                    <p className="text-4xl font-bold mt-3">
-                        {stats.likesReceived}
-                    </p>
-                </div>
+                <div className="bg-white rounded-2xl shadow-md p-8 mt-8">
 
-                <div className="bg-white rounded-xl shadow-md p-6">
-                    <h2 className="text-gray-500">Bookmarks</h2>
-                    <p className="text-4xl font-bold mt-3">
-                        {stats.bookmarksReceived}
+                    <h2 className="text-2xl font-bold text-gray-800">
+                        Welcome to DevCollab 🚀
+                    </h2>
+
+                    <p className="text-gray-600 mt-3 leading-relaxed">
+                        Discover projects, connect with developers,
+                        and collaborate on exciting ideas.
                     </p>
+
                 </div>
 
             </div>

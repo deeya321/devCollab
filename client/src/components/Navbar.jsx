@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 const Navbar = () => {
     const { user, logout } = useAuth();
-
+    
     return (
         <nav className="bg-gray-900 text-white shadow-md">
             <div className="max-w-7xl mx-auto px-6 py-4 flex justify-between items-center">
@@ -49,7 +49,18 @@ const Navbar = () => {
                     >
                         Requests
                     </Link>
-
+                    <Link
+                        to="/my-projects"
+                        className="hover:text-cyan-400 transition"
+                    >
+                        My Projects
+                    </Link>
+                    <Link
+    to="/bookmarks"
+    className="hover:text-cyan-400 transition"
+>
+    Bookmarks
+</Link>
                     <div className="flex items-center gap-4">
 
                         <span className="text-gray-300">
