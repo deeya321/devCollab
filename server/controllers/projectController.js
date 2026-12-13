@@ -1,6 +1,9 @@
 const Project = require("../models/Project");
+const Task = require("../models/Task");
 const asyncHandler = require("../utils/asyncHandler");
 const ErrorHandler = require("../utils/errorHandler");
+const Comment = require("../models/Comment");
+const Activity = require("../models/Activity");
 // Create Project
 const createProject = async (req, res) => {
     try {
@@ -68,10 +71,15 @@ const getAllProjects = async (req, res) => {
 const getProjectById = async (req, res) => {
     try {
 
-        const project = await Project.findById(req.params.id).populate(
-            "owner",
-            "fullName username profilePic"
-        );
+        const project = await Project.findById(req.params.id)
+            .populate(
+                "owner",
+                "fullName username profilePic"
+            )
+            .populate(
+                "collaborators",
+                "fullName username profilePic"
+            );
 
         if (!project) {
             return res.status(404).json({
@@ -96,43 +104,66 @@ const getProjectById = async (req, res) => {
 };
 
 // Update Project
+
 const updateProject = async (req, res) => {
-    try {
+  try {
+    const project = await Project.findById(req.params.id);
 
-        const project = await Project.findById(req.params.id);
-
-        if (!project) {
-            return res.status(404).json({
-                success: false,
-                message: "Project Not Found",
-            });
-        }
-
-        if (project.owner.toString() !== req.user._id.toString()) {
-            return res.status(403).json({
-                success: false,
-                message: "Unauthorized",
-            });
-        }
-
-        Object.assign(project, req.body);
-
-        await project.save();
-
-        res.status(200).json({
-            success: true,
-            message: "Project Updated Successfully",
-            project,
-        });
-
-    } catch (error) {
-
-        res.status(500).json({
-            success: false,
-            message: error.message,
-        });
-
+    if (!project) {
+      return res.status(404).json({
+        success: false,
+        message: "Project Not Found",
+      });
     }
+
+    if (project.owner.toString() !== req.user._id.toString()) {
+      return res.status(403).json({
+        success: false,
+        message: "Unauthorized",
+      });
+    }
+
+    const allowedFields = [
+      "title",
+      "description",
+      "techStack",
+      "githubLink",
+      "liveLink",
+      "status",
+    ];
+
+    const invalidFields = Object.keys(req.body).filter(
+      (field) => !allowedFields.includes(field)
+    );
+
+    if (invalidFields.length > 0) {
+      return res.status(400).json({
+        success: false,
+        message: `Invalid fields: ${invalidFields.join(", ")}`,
+      });
+    }
+
+    for (const field of allowedFields) {
+      if (Object.prototype.hasOwnProperty.call(req.body, field)) {
+        project[field] = req.body[field];
+      }
+    }
+
+    await project.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Project Updated Successfully",
+      project,
+    });
+  } catch (error) {
+    return res.status(
+      error.name === "ValidationError" ? 400 : 500
+    ).json({
+      success: false,
+      message: error.message,
+    });
+  }
 };
 
 // Delete Project
@@ -321,6 +352,260 @@ const getBookmarkedProjects = asyncHandler(async (req, res) => {
 
 });
 
+// Create Task
+const createTask = asyncHandler(async (req, res) => {
+
+    const { title, description, assignedTo } = req.body;
+
+    const project = await Project.findById(req.params.id);
+
+    if (!project) {
+        throw new ErrorHandler("Project not found", 404);
+    }
+
+    const isMember =
+        project.owner.toString() === req.user._id.toString() ||
+        project.collaborators.some(
+            (id) => id.toString() === req.user._id.toString()
+        );
+
+    if (!isMember) {
+        throw new ErrorHandler("You are not a member of this project", 403);
+    }
+
+    if (
+        assignedTo &&
+        !project.collaborators.some(
+            (id) => id.toString() === assignedTo
+        )
+    ) {
+        throw new ErrorHandler(
+            "Task can only be assigned to a project collaborator",
+            400
+        );
+    }
+
+    const task = await Task.create({
+        project: project._id,
+        title,
+        description,
+        assignedTo: assignedTo || null,
+        createdBy: req.user._id,
+    });
+
+    res.status(201).json({
+        success: true,
+        message: "Task created successfully",
+        task,
+    });
+
+});
+
+// Get Project Tasks
+const getProjectTasks = asyncHandler(async (req, res) => {
+
+    const project = await Project.findById(req.params.id);
+
+    if (!project) {
+        throw new ErrorHandler("Project not found", 404);
+    }
+
+    const isMember =
+        project.owner.toString() === req.user._id.toString() ||
+        project.collaborators.some(
+            (id) => id.toString() === req.user._id.toString()
+        );
+
+    if (!isMember) {
+        throw new ErrorHandler("You are not a member of this project", 403);
+    }
+
+    const tasks = await Task.find({
+        project: project._id,
+    })
+        .populate("assignedTo", "fullName username")
+        .populate("createdBy", "fullName username")
+        .sort({ createdAt: -1 });
+
+    res.status(200).json({
+        success: true,
+        tasks,
+    });
+
+});
+
+// Update Task Status
+const updateTaskStatus = asyncHandler(async (req, res) => {
+
+    const { status } = req.body;
+
+    const task = await Task.findById(req.params.id);
+
+    if (!task) {
+        throw new ErrorHandler("Task not found", 404);
+    }
+
+    const project = await Project.findById(task.project);
+
+    if (!project) {
+        throw new ErrorHandler("Project not found", 404);
+    }
+
+    const isMember =
+        project.owner.toString() === req.user._id.toString() ||
+        project.collaborators.some(
+            (id) => id.toString() === req.user._id.toString()
+        );
+
+    if (!isMember) {
+        throw new ErrorHandler("Unauthorized", 403);
+    }
+
+    if (!["Todo", "In Progress", "Completed"].includes(status)) {
+        throw new ErrorHandler("Invalid task status", 400);
+    }
+
+    task.status = status;
+
+    await task.save();
+
+    res.status(200).json({
+        success: true,
+        message: "Task status updated",
+        task,
+    });
+
+});
+
+// Delete Task
+const deleteTask = asyncHandler(async (req, res) => {
+
+    const task = await Task.findById(req.params.id);
+
+    if (!task) {
+        throw new ErrorHandler("Task not found", 404);
+    }
+
+    const project = await Project.findById(task.project);
+
+    if (!project) {
+        throw new ErrorHandler("Project not found", 404);
+    }
+
+    if (project.owner.toString() !== req.user._id.toString()) {
+        throw new ErrorHandler(
+            "Only the project owner can delete tasks",
+            403
+        );
+    }
+
+    await task.deleteOne();
+
+    res.status(200).json({
+        success: true,
+        message: "Task deleted successfully",
+    });
+
+});
+
+// Add Comment
+const addComment = asyncHandler(async (req, res) => {
+
+    const { text } = req.body;
+
+    if (!text || !text.trim()) {
+        throw new ErrorHandler("Comment cannot be empty", 400);
+    }
+
+    const project = await Project.findById(req.params.id);
+
+    if (!project) {
+        throw new ErrorHandler("Project not found", 404);
+    }
+
+    const comment = await Comment.create({
+        project: project._id,
+        user: req.user._id,
+        text: text.trim(),
+    });
+
+    await comment.populate("user", "fullName username");
+
+    res.status(201).json({
+        success: true,
+        message: "Comment added successfully",
+        comment,
+    });
+
+});
+
+// Get Comments
+const getComments = asyncHandler(async (req, res) => {
+
+    const project = await Project.findById(req.params.id);
+
+    if (!project) {
+        throw new ErrorHandler("Project not found", 404);
+    }
+
+    const comments = await Comment.find({
+        project: project._id,
+    })
+        .populate("user", "fullName username")
+        .sort({ createdAt: -1 });
+
+    res.status(200).json({
+        success: true,
+        comments,
+    });
+
+});
+
+// Delete Comment
+const deleteComment = asyncHandler(async (req, res) => {
+
+    const comment = await Comment.findById(req.params.id);
+
+    if (!comment) {
+        throw new ErrorHandler("Comment not found", 404);
+    }
+
+    if (comment.user.toString() !== req.user._id.toString()) {
+        throw new ErrorHandler("Unauthorized", 403);
+    }
+
+    await comment.deleteOne();
+
+    res.status(200).json({
+        success: true,
+        message: "Comment deleted successfully",
+    });
+
+});
+
+// Get Project Activities
+const getProjectActivities = asyncHandler(async (req, res) => {
+
+    const project = await Project.findById(req.params.id);
+
+    if (!project) {
+        throw new ErrorHandler("Project not found", 404);
+    }
+
+    const activities = await Activity.find({
+        project: project._id,
+    })
+        .populate("user", "fullName username")
+        .sort({ createdAt: -1 })
+        .limit(20);
+
+    res.status(200).json({
+        success: true,
+        activities,
+    });
+
+});
+
 module.exports = {
     createProject,
     getAllProjects,
@@ -331,5 +616,13 @@ module.exports = {
     toggleBookmark,
     searchProjects,
     getMyProjects,
-    getBookmarkedProjects
+    getBookmarkedProjects,
+    createTask,
+    getProjectTasks,
+    updateTaskStatus,
+    deleteTask,
+    addComment,
+    getComments,
+    deleteComment,
+    getProjectActivities,
 };

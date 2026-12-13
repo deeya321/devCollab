@@ -1,4 +1,5 @@
 const express = require("express");
+
 const router = express.Router();
 
 const isAuthenticated = require("../middleware/authMiddleware");
@@ -13,7 +14,16 @@ const {
     toggleBookmark,
     searchProjects,
     getMyProjects,
-    getBookmarkedProjects
+    getBookmarkedProjects,
+    createTask,
+    getProjectTasks,
+    updateTaskStatus,
+    deleteTask,
+    addComment,
+    getComments,
+    deleteComment,
+    getProjectActivities,
+
 } = require("../controllers/projectController");
 
 router.post("/create", isAuthenticated, createProject);
@@ -26,6 +36,24 @@ router.get("/bookmarks", isAuthenticated, getBookmarkedProjects);
 
 router.get("/my-projects", isAuthenticated, getMyProjects);
 
+// Task routes — keep these BEFORE /:id
+router.post("/:id/tasks", isAuthenticated, createTask);
+
+router.get("/:id/tasks", isAuthenticated, getProjectTasks);
+
+router.put("/tasks/:id/status", isAuthenticated, updateTaskStatus);
+
+router.delete("/tasks/:id", isAuthenticated, deleteTask);
+
+router.get("/:id/activities", isAuthenticated, getProjectActivities);
+
+router.post("/:id/comments", isAuthenticated, addComment);
+
+router.get("/:id/comments", getComments);
+
+router.delete("/comments/:id", isAuthenticated, deleteComment);
+
+// Project routes
 router.get("/:id", getProjectById);
 
 router.put("/update/:id", isAuthenticated, updateProject);

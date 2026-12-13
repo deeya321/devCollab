@@ -1,12 +1,31 @@
+const validator = require("validator");
 const User = require("../models/User");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
-
 // Register User
 const register = async (req, res) => {
     try {
         const { fullName, username, email, password } = req.body;
+        if (!fullName || !username || !email || !password) {
+            return res.status(400).json({
+                success: false,
+                message: "All fields are required",
+            });
+        }
 
+        if (!validator.isEmail(email)) {
+            return res.status(400).json({
+                success: false,
+                message: "Please enter a valid email",
+            });
+        }
+
+        if (password.length < 8) {
+            return res.status(400).json({
+                success: false,
+                message: "Password must be at least 8 characters",
+            });
+        }
         // Check if user already exists
         const existingUser = await User.findOne({
             $or: [{ email }, { username }]
@@ -30,10 +49,13 @@ const register = async (req, res) => {
             password: hashedPassword,
         });
 
-        res.status(201).json({
+        const userResponse = user.toObject();
+        delete userResponse.password;
+
+        return res.status(201).json({
             success: true,
             message: "User Registered Successfully",
-            user,
+            user: userResponse,
         });
 
     } catch (error) {
@@ -47,7 +69,7 @@ const register = async (req, res) => {
 // Login User
 const login = async (req, res) => {
     try {
-         const { email, password } = req.body;
+        const { email, password } = req.body;
 
         // Check if user exists
         const user = await User.findOne({ email });
