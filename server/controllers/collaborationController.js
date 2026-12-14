@@ -4,50 +4,77 @@ const Project = require("../models/Project");
 const asyncHandler = require("../utils/asyncHandler");
 const ErrorHandler = require("../utils/errorHandler");
 
-const sendRequest = asyncHandler(async (req, res) => {
 
-    const { projectId, message } = req.body;
+const sendRequest = async (req, res) => {
+    try {
+        const { projectId } = req.body;
 
-    const project = await Project.findById(projectId);
+        // 1. Check if project exists
+        const project = await Project.findById(projectId);
 
-    if (!project) {
-        throw new ErrorHandler("Project not found", 404);
-    }
+        if (!project) {
+            return res.status(404).json({
+                success: false,
+                message: "Project Not Found",
+            });
+        }
 
-    if (project.owner.toString() === req.user._id.toString()) {
-        throw new ErrorHandler(
-            "You cannot send a request to your own project",
-            400
+        // 2. Owner cannot request collaboration on own project
+        if (project.owner.toString() === req.user._id.toString()) {
+            return res.status(400).json({
+                success: false,
+                message: "You cannot request to join your own project",
+            });
+        }
+
+        // 3. Check if user is already a collaborator
+        const alreadyCollaborator = project.collaborators.some(
+            (collaboratorId) =>
+                collaboratorId.toString() === req.user._id.toString()
         );
+
+        if (alreadyCollaborator) {
+            return res.status(400).json({
+                success: false,
+                message: "You are already a collaborator on this project",
+            });
+        }
+
+        // 4. Check for an existing pending request
+        const existingRequest = await CollaborationRequest.findOne({
+            project: projectId,
+            sender: req.user._id,
+            status: "Pending",
+        });
+
+        if (existingRequest) {
+            return res.status(400).json({
+                success: false,
+                message: "You already have a pending request",
+            });
+        }
+
+        // 5. Create collaboration request
+        const request = await CollaborationRequest.create({
+            project: projectId,
+            sender: req.user._id,
+            receiver: project.owner,
+        });
+
+        return res.status(201).json({
+            success: true,
+            message: "Collaboration request sent successfully",
+            request,
+        });
+
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: error.message,
+        });
     }
+};
 
-    const existingRequest = await CollaborationRequest.findOne({
-        project: projectId,
-        sender: req.user._id,
-        status: "Pending",
-    });
-
-    if (existingRequest) {
-        throw new ErrorHandler(
-            "Request already sent",
-            400
-        );
-    }
-
-    const request = await CollaborationRequest.create({
-        project: projectId,
-        sender: req.user._id,
-        receiver: project.owner,
-        message,
-    });
-
-    res.status(201).json({
-        success: true,
-        message: "Collaboration request sent",
-        request,
-    });
-
-});
 
 const acceptRequest = asyncHandler(async (req, res) => {
 
