@@ -76,57 +76,98 @@ const sendRequest = async (req, res) => {
 };
 
 
+
 const acceptRequest = asyncHandler(async (req, res) => {
 
+    // 1. Find collaboration request
     const request = await CollaborationRequest.findById(req.params.id);
 
     if (!request) {
         throw new ErrorHandler("Request not found", 404);
     }
 
+    // 2. Verify that current user is the receiver (project owner)
     if (request.receiver.toString() !== req.user._id.toString()) {
         throw new ErrorHandler("Unauthorized", 403);
     }
 
-    request.status = "Accepted";
-    await request.save();
-
-    const project = await Project.findById(request.project);
-
-    if (!project.collaborators.includes(request.sender)) {
-        project.collaborators.push(request.sender);
-        await project.save();
+    // 3. Ensure request is still pending
+    if (request.status !== "Pending") {
+        throw new ErrorHandler(
+            "This request has already been processed",
+            400
+        );
     }
 
-    res.status(200).json({
+    // 4. Check whether project still exists
+    const project = await Project.findById(request.project);
+
+    if (!project) {
+        throw new ErrorHandler("Project no longer exists", 404);
+    }
+
+    // 5. Prevent duplicate collaborators
+    const alreadyCollaborator = project.collaborators.some(
+        (collaboratorId) =>
+            collaboratorId.toString() === request.sender.toString()
+    );
+
+    if (alreadyCollaborator) {
+        throw new ErrorHandler(
+            "User is already a collaborator",
+            400
+        );
+    }
+
+    // 6. Accept request and add collaborator
+    request.status = "Accepted";
+    project.collaborators.push(request.sender);
+
+    await request.save();
+    await project.save();
+
+    return res.status(200).json({
         success: true,
         message: "Request Accepted",
     });
 
 });
 
+
+
 const rejectRequest = asyncHandler(async (req, res) => {
 
+    // 1. Find request
     const request = await CollaborationRequest.findById(req.params.id);
 
     if (!request) {
         throw new ErrorHandler("Request not found", 404);
     }
 
+    // 2. Verify receiver
     if (request.receiver.toString() !== req.user._id.toString()) {
         throw new ErrorHandler("Unauthorized", 403);
     }
 
-    request.status = "Rejected";
+    // 3. Check request status
+    if (request.status !== "Pending") {
+        throw new ErrorHandler(
+            "This request has already been processed",
+            400
+        );
+    }
 
+    // 4. Reject request
+    request.status = "Rejected";
     await request.save();
 
-    res.status(200).json({
+    return res.status(200).json({
         success: true,
         message: "Request Rejected",
     });
 
 });
+
 
 const getMyRequests = asyncHandler(async (req, res) => {
 

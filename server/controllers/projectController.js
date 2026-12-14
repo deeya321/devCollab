@@ -353,53 +353,74 @@ const getBookmarkedProjects = asyncHandler(async (req, res) => {
 });
 
 // Create Task
-const createTask = asyncHandler(async (req, res) => {
 
+const createTask = asyncHandler(async (req, res) => {
     const { title, description, assignedTo } = req.body;
 
+    // 1. Validate required fields
+    if (!title || typeof title !== "string" || !title.trim()) {
+        throw new ErrorHandler("Task title is required", 400);
+    }
+
+    if (description !== undefined && typeof description !== "string") {
+        throw new ErrorHandler("Invalid task description", 400);
+    }
+
+    if (assignedTo !== undefined && assignedTo !== null &&
+        typeof assignedTo !== "string") {
+        throw new ErrorHandler("Invalid assignee ID", 400);
+    }
+
+    // 2. Find project
     const project = await Project.findById(req.params.id);
 
     if (!project) {
         throw new ErrorHandler("Project not found", 404);
     }
 
+    // 3. Verify project membership
+    const userId = req.user._id.toString();
+
     const isMember =
-        project.owner.toString() === req.user._id.toString() ||
+        project.owner.toString() === userId ||
         project.collaborators.some(
-            (id) => id.toString() === req.user._id.toString()
+            (id) => id.toString() === userId
         );
 
     if (!isMember) {
         throw new ErrorHandler("You are not a member of this project", 403);
     }
 
-    if (
-        assignedTo &&
-        !project.collaborators.some(
+    // 4. Validate assignee
+    if (assignedTo) {
+        const isCollaborator = project.collaborators.some(
             (id) => id.toString() === assignedTo
-        )
-    ) {
-        throw new ErrorHandler(
-            "Task can only be assigned to a project collaborator",
-            400
         );
+
+        if (!isCollaborator) {
+            throw new ErrorHandler(
+                "Task can only be assigned to a project collaborator",
+                400
+            );
+        }
     }
 
+    // 5. Create task
     const task = await Task.create({
         project: project._id,
-        title,
-        description,
+        title: title.trim(),
+        description: description?.trim() || "",
         assignedTo: assignedTo || null,
         createdBy: req.user._id,
     });
 
-    res.status(201).json({
+    return res.status(201).json({
         success: true,
         message: "Task created successfully",
         task,
     });
-
 });
+
 
 // Get Project Tasks
 const getProjectTasks = asyncHandler(async (req, res) => {
@@ -435,47 +456,55 @@ const getProjectTasks = asyncHandler(async (req, res) => {
 });
 
 // Update Task Status
-const updateTaskStatus = asyncHandler(async (req, res) => {
 
+const updateTaskStatus = asyncHandler(async (req, res) => {
     const { status } = req.body;
 
+    // 1. Validate status
+    const validStatuses = ["Todo", "In Progress", "Completed"];
+
+    if (typeof status !== "string" || !validStatuses.includes(status)) {
+        throw new ErrorHandler("Invalid task status", 400);
+    }
+
+    // 2. Find task
     const task = await Task.findById(req.params.id);
 
     if (!task) {
         throw new ErrorHandler("Task not found", 404);
     }
 
+    // 3. Find associated project
     const project = await Project.findById(task.project);
 
     if (!project) {
         throw new ErrorHandler("Project not found", 404);
     }
 
+    // 4. Verify project membership
+    const userId = req.user._id.toString();
+
     const isMember =
-        project.owner.toString() === req.user._id.toString() ||
+        project.owner.toString() === userId ||
         project.collaborators.some(
-            (id) => id.toString() === req.user._id.toString()
+            (id) => id.toString() === userId
         );
 
     if (!isMember) {
         throw new ErrorHandler("Unauthorized", 403);
     }
 
-    if (!["Todo", "In Progress", "Completed"].includes(status)) {
-        throw new ErrorHandler("Invalid task status", 400);
-    }
-
+    // 5. Update status
     task.status = status;
-
     await task.save();
 
-    res.status(200).json({
+    return res.status(200).json({
         success: true,
-        message: "Task status updated",
+        message: "Task status updated successfully",
         task,
     });
-
 });
+
 
 // Delete Task
 const deleteTask = asyncHandler(async (req, res) => {

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import api from "../services/api";
 import { useAuth } from "../context/AuthContext";
-
+import toast from "react-hot-toast";
 
 const ProjectDetails = () => {
     const { id } = useParams();
@@ -20,7 +20,10 @@ const ProjectDetails = () => {
 
     const [commentText, setCommentText] = useState("");
     const [activities, setActivities] = useState([]);
-
+    const [pageError, setPageError] = useState("");
+    const [tasksLoading, setTasksLoading] = useState(true);
+    const [commentsLoading, setCommentsLoading] = useState(true);
+    const [activitiesLoading, setActivitiesLoading] = useState(true);
     useEffect(() => {
         fetchProject();
         fetchTasks();
@@ -31,19 +34,31 @@ const ProjectDetails = () => {
     const fetchActivities = async () => {
         try {
             const res = await api.get(`/projects/${id}/activities`);
-            setActivities(res.data.activities);
+            setActivities(res.data.activities || []);
         } catch (error) {
-            console.log(error);
+            console.error("Error fetching activities:", error);
+            toast.error(
+                error.response?.data?.message || "Failed to load activities"
+            );
+        } finally {
+            setActivitiesLoading(false);
         }
     };
-    
+
 
     const fetchProject = async () => {
         try {
+            setPageError("");
+
             const res = await api.get(`/projects/${id}`);
             setProject(res.data.project);
         } catch (error) {
-            console.log(error);
+            console.error("Error fetching project:", error);
+
+            setPageError(
+                error.response?.data?.message ||
+                "Unable to load project. Please try again."
+            );
         } finally {
             setLoading(false);
         }
@@ -52,18 +67,28 @@ const ProjectDetails = () => {
     const fetchTasks = async () => {
         try {
             const res = await api.get(`/projects/${id}/tasks`);
-            setTasks(res.data.tasks);
+            setTasks(res.data.tasks || []);
         } catch (error) {
-            console.log(error);
+            console.error("Error fetching tasks:", error);
+            toast.error(
+                error.response?.data?.message || "Failed to load tasks"
+            );
+        } finally {
+            setTasksLoading(false);
         }
     };
 
     const fetchComments = async () => {
         try {
             const res = await api.get(`/projects/${id}/comments`);
-            setComments(res.data.comments);
+            setComments(res.data.comments || []);
         } catch (error) {
-            console.log(error);
+            console.error("Error fetching comments:", error);
+            toast.error(
+                error.response?.data?.message || "Failed to load comments"
+            );
+        } finally {
+            setCommentsLoading(false);
         }
     };
 
@@ -88,9 +113,9 @@ const ProjectDetails = () => {
             setDescription("");
             setAssignedTo("");
 
-            alert("Task created successfully");
+            toast.success("Task created successfully!");
         } catch (error) {
-            alert(
+            toast.error(
                 error.response?.data?.message ||
                 "Something went wrong"
             );
@@ -106,16 +131,11 @@ const ProjectDetails = () => {
 
             setTasks(
                 tasks.map((task) =>
-                    task._id === taskId
-                        ? res.data.task
-                        : task
+                    task._id === taskId ? res.data.task : task
                 )
             );
         } catch (error) {
-            alert(
-                error.response?.data?.message ||
-                "Unable to update task"
-            );
+            toast.error(error.response?.data?.message || "Failed to update task");
         }
     };
 
@@ -131,7 +151,7 @@ const ProjectDetails = () => {
                 tasks.filter((task) => task._id !== taskId)
             );
         } catch (error) {
-            alert(
+            toast.error(
                 error.response?.data?.message ||
                 "Unable to delete task"
             );
@@ -155,9 +175,10 @@ const ProjectDetails = () => {
 
             setComments([res.data.comment, ...comments]);
             setCommentText("");
+            toast.success("Comment added successfully!");
 
         } catch (error) {
-            alert(
+            toast.error(
                 error.response?.data?.message ||
                 "Unable to add comment"
             );
@@ -178,9 +199,10 @@ const ProjectDetails = () => {
                     (comment) => comment._id !== commentId
                 )
             );
+            toast.success("Comment deleted successfully!");
 
         } catch (error) {
-            alert(
+            toast.error(
                 error.response?.data?.message ||
                 "Unable to delete comment"
             );
@@ -189,16 +211,36 @@ const ProjectDetails = () => {
 
     if (loading) {
         return (
-            <div className="flex justify-center mt-20 text-xl">
-                Loading...
+            <div className="min-h-screen flex items-center justify-center">
+                <div className="text-center">
+                    <div className="w-10 h-10 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto"></div>
+                    <p className="mt-3 text-gray-500">Loading project...</p>
+                </div>
+            </div>
+        );
+    }
+
+    if (pageError) {
+        return (
+            <div className="min-h-screen flex flex-col items-center justify-center gap-3">
+                <p className="text-red-500">{pageError}</p>
+                <button
+                    onClick={() => {
+                        setLoading(true);
+                        fetchProject();
+                    }}
+                    className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+                >
+                    Retry
+                </button>
             </div>
         );
     }
 
     if (!project) {
         return (
-            <div className="flex justify-center mt-20 text-xl">
-                Project not found
+            <div className="min-h-screen flex items-center justify-center text-gray-500">
+                Project not found.
             </div>
         );
     }
@@ -221,381 +263,402 @@ const ProjectDetails = () => {
 
                 {/* PROJECT INFORMATION */}
 
-                <div className="bg-white rounded-2xl shadow-md p-8">
 
-                    <h1 className="text-4xl font-bold text-gray-800">
-                        {project.title}
-                    </h1>
+                {/* PROJECT INFORMATION */}
+                <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8">
 
-                    <p className="text-gray-600 mt-4">
-                        {project.description}
-                    </p>
+                    <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-5">
 
-                    <div className="mt-5 flex flex-wrap gap-2">
+                        <div className="flex-1">
+                            <span className="inline-flex items-center px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-semibold mb-4">
+                                PROJECT OVERVIEW
+                            </span>
 
-                        {Array.isArray(project.techStack)
-                            ? project.techStack.map((tech, index) => (
-                                <span
-                                    key={index}
-                                    className="bg-cyan-100 text-cyan-700 px-3 py-1 rounded-full text-sm font-semibold"
-                                >
-                                    {tech}
-                                </span>
-                            ))
-                            : (
-                                <span className="bg-cyan-100 text-cyan-700 px-3 py-1 rounded-full text-sm font-semibold">
-                                    {project.techStack}
-                                </span>
-                            )
-                        }
+                            <h1 className="text-3xl sm:text-4xl font-bold text-slate-900 tracking-tight">
+                                {project.title}
+                            </h1>
 
-                    </div>
+                            <p className="text-slate-600 mt-3 leading-relaxed">
+                                {project.description}
+                            </p>
+                        </div>
 
-                    <div className="flex flex-wrap gap-6 mt-6 text-gray-600">
-
-                        <span>
-                            👤 {project.owner?.fullName}
-                        </span>
-
-                        <span>
-                            🤝 {project.collaborators?.length || 0} collaborators
-                        </span>
-
-                        <span>
-                            ❤️ {project.likes?.length || 0} likes
-                        </span>
-
-                        <span>
-                            🔖 {project.bookmarks?.length || 0} bookmarks
-                        </span>
-
-                    </div>
-
-                    <div className="mt-6">
-
-                        <span className="px-4 py-2 rounded-full bg-gray-200 text-gray-700 font-semibold">
+                        <span className="inline-flex w-fit items-center px-4 py-2 rounded-full bg-emerald-50 text-emerald-700 text-sm font-semibold">
                             {project.status}
                         </span>
+
+                    </div>
+
+                    {/* TECH STACK */}
+                    <div className="mt-7">
+                        <p className="text-sm font-semibold text-slate-700 mb-3">
+                            Technologies
+                        </p>
+
+                        <div className="flex flex-wrap gap-2">
+                            {Array.isArray(project.techStack)
+                                ? project.techStack.map((tech, index) => (
+                                    <span
+                                        key={index}
+                                        className="bg-indigo-50 text-indigo-700 px-3 py-1.5 rounded-lg text-sm font-medium"
+                                    >
+                                        {tech}
+                                    </span>
+                                ))
+                                : (
+                                    <span className="bg-indigo-50 text-indigo-700 px-3 py-1.5 rounded-lg text-sm font-medium">
+                                        {project.techStack}
+                                    </span>
+                                )
+                            }
+                        </div>
+                    </div>
+
+                    {/* PROJECT STATS */}
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-8">
+
+                        <div className="bg-slate-50 rounded-xl p-4">
+                            <p className="text-xs text-slate-500 font-medium">Owner</p>
+                            <p className="font-semibold text-slate-800 mt-1 truncate">
+                                {project.owner?.fullName || "Unknown"}
+                            </p>
+                        </div>
+
+                        <div className="bg-slate-50 rounded-xl p-4">
+                            <p className="text-xs text-slate-500 font-medium">Collaborators</p>
+                            <p className="text-xl font-bold text-slate-900 mt-1">
+                                {project.collaborators?.length || 0}
+                            </p>
+                        </div>
+
+                        <div className="bg-slate-50 rounded-xl p-4">
+                            <p className="text-xs text-slate-500 font-medium">Likes</p>
+                            <p className="text-xl font-bold text-slate-900 mt-1">
+                                {project.likes?.length || 0}
+                            </p>
+                        </div>
+
+                        <div className="bg-slate-50 rounded-xl p-4">
+                            <p className="text-xs text-slate-500 font-medium">Bookmarks</p>
+                            <p className="text-xl font-bold text-slate-900 mt-1">
+                                {project.bookmarks?.length || 0}
+                            </p>
+                        </div>
 
                     </div>
 
                 </div>
 
 
+
                 {/* TASKS */}
 
+
+                {/* TASKS */}
                 {isMember && (
-                    <div className="bg-white rounded-2xl shadow-md p-8 mt-8">
+                    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 mt-6">
 
-                        <h2 className="text-3xl font-bold mb-6">
-                            Project Tasks
-                        </h2>
+                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
+                            <div>
+                                <h2 className="text-2xl font-bold text-slate-900">
+                                    Project Tasks
+                                </h2>
+                                <p className="text-sm text-slate-500 mt-1">
+                                    Manage and track your project work.
+                                </p>
+                            </div>
 
+                            <span className="bg-indigo-50 text-indigo-700 px-3 py-1.5 rounded-lg text-sm font-semibold w-fit">
+                                {tasks.length} Tasks
+                            </span>
+                        </div>
+
+                        {/* CREATE TASK FORM */}
                         <form
                             onSubmit={handleCreateTask}
-                            className="border rounded-xl p-5 mb-8"
+                            className="bg-slate-50 border border-slate-200 rounded-xl p-5 sm:p-6 mb-7"
                         >
-
-                            <h3 className="text-xl font-semibold mb-4">
-                                Create Task
+                            <h3 className="text-lg font-semibold text-slate-800 mb-4">
+                                Create a new task
                             </h3>
 
                             <div className="space-y-4">
 
                                 <input
                                     type="text"
-                                    placeholder="Task title"
+                                    placeholder="Enter task title"
                                     value={title}
-                                    onChange={(e) =>
-                                        setTitle(e.target.value)
-                                    }
-                                    className="w-full border p-3 rounded-lg"
+                                    onChange={(e) => setTitle(e.target.value)}
+                                    className="w-full bg-white border border-slate-300 p-3 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition"
                                 />
 
                                 <textarea
-                                    placeholder="Task description"
+                                    placeholder="Describe the task..."
                                     rows="3"
                                     value={description}
-                                    onChange={(e) =>
-                                        setDescription(e.target.value)
-                                    }
-                                    className="w-full border p-3 rounded-lg"
+                                    onChange={(e) => setDescription(e.target.value)}
+                                    className="w-full bg-white border border-slate-300 p-3 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition resize-none"
                                 />
 
                                 <select
                                     value={assignedTo}
-                                    onChange={(e) =>
-                                        setAssignedTo(e.target.value)
-                                    }
-                                    className="w-full border p-3 rounded-lg"
+                                    onChange={(e) => setAssignedTo(e.target.value)}
+                                    className="w-full bg-white border border-slate-300 p-3 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500"
                                 >
+                                    <option value="">Assign to collaborator</option>
 
-                                    <option value="">
-                                        Assign to collaborator
-                                    </option>
-
-                                    {project.collaborators?.map(
-                                        (collaborator) => (
-                                            <option
-                                                key={collaborator._id}
-                                                value={collaborator._id}
-                                            >
-                                                {collaborator.fullName}
-                                            </option>
-                                        )
-                                    )}
-
+                                    {project.collaborators?.map((collaborator) => (
+                                        <option
+                                            key={collaborator._id}
+                                            value={collaborator._id}
+                                        >
+                                            {collaborator.fullName}
+                                        </option>
+                                    ))}
                                 </select>
 
                                 <button
                                     type="submit"
-                                    className="bg-cyan-500 hover:bg-cyan-600 text-white px-6 py-3 rounded-lg"
+                                    className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-6 py-3 rounded-lg transition shadow-sm"
                                 >
-                                    Create Task
+                                    + Create Task
                                 </button>
 
                             </div>
-
                         </form>
 
-                        {tasks.length === 0 ? (
-                            <p className="text-gray-500 text-center py-8">
-                                No tasks yet.
-                            </p>
-                        ) : (
-                            <div className="space-y-4">
+                        {/* TASK LIST */}
+                        <div className="space-y-4">
 
-                                {tasks.map((task) => (
-
+                            {tasksLoading ? (
+                                <p className="text-slate-500 text-center py-8">
+                                    Loading tasks...
+                                </p>
+                            ) : tasks.length === 0 ? (
+                                <div className="text-center py-10 bg-slate-50 rounded-xl border border-dashed border-slate-300">
+                                    <p className="text-slate-700 font-semibold">
+                                        No tasks yet
+                                    </p>
+                                    <p className="text-sm text-slate-500 mt-1">
+                                        Create your first task to get started.
+                                    </p>
+                                </div>
+                            ) : (
+                                tasks.map((task) => (
                                     <div
                                         key={task._id}
-                                        className="border rounded-xl p-5"
+                                        className="border border-slate-200 rounded-xl p-5 hover:shadow-sm transition"
                                     >
+                                        <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4">
 
-                                        <div className="flex justify-between items-start gap-4">
-
-                                            <div>
-
-                                                <h3 className="text-xl font-bold">
+                                            <div className="flex-1">
+                                                <h3 className="text-lg font-semibold text-slate-900">
                                                     {task.title}
                                                 </h3>
 
                                                 {task.description && (
-                                                    <p className="text-gray-600 mt-2">
+                                                    <p className="text-slate-600 mt-2 text-sm leading-relaxed">
                                                         {task.description}
                                                     </p>
                                                 )}
 
-                                                <p className="text-sm text-gray-500 mt-3">
+                                                <p className="text-sm text-slate-500 mt-3">
                                                     Assigned to:{" "}
-                                                    {task.assignedTo?.fullName ||
-                                                        "Unassigned"}
+                                                    <span className="font-medium text-slate-700">
+                                                        {task.assignedTo?.fullName || "Unassigned"}
+                                                    </span>
                                                 </p>
-
                                             </div>
 
                                             <select
                                                 value={task.status}
                                                 onChange={(e) =>
-                                                    handleStatusChange(
-                                                        task._id,
-                                                        e.target.value
-                                                    )
+                                                    handleStatusChange(task._id, e.target.value)
                                                 }
-                                                className="border rounded-lg p-2"
+                                                className="border border-slate-300 bg-white rounded-lg p-2 text-sm font-medium outline-none focus:ring-2 focus:ring-indigo-500"
                                             >
-
-                                                <option value="Todo">
-                                                    Todo
-                                                </option>
-
-                                                <option value="In Progress">
-                                                    In Progress
-                                                </option>
-
-                                                <option value="Completed">
-                                                    Completed
-                                                </option>
-
+                                                <option value="Todo">Todo</option>
+                                                <option value="In Progress">In Progress</option>
+                                                <option value="Completed">Completed</option>
                                             </select>
 
                                         </div>
 
                                         {isOwner && (
                                             <button
-                                                onClick={() =>
-                                                    handleDeleteTask(task._id)
-                                                }
-                                                className="mt-4 text-red-500 hover:text-red-700"
+                                                onClick={() => handleDeleteTask(task._id)}
+                                                className="mt-4 text-sm font-medium text-red-500 hover:text-red-700 transition"
                                             >
-                                                Delete Task
+                                                Delete task
                                             </button>
                                         )}
-
                                     </div>
+                                ))
+                            )}
 
-                                ))}
-
-                            </div>
-                        )}
-
+                        </div>
                     </div>
                 )}
 
 
+
                 {/* COMMENTS */}
 
-                <div className="bg-white rounded-2xl shadow-md p-8 mt-8">
 
-                    <h2 className="text-3xl font-bold mb-6">
-                        Comments
-                    </h2>
+                {/* COMMENTS */}
+                <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 mt-6">
 
-                    {/* Add Comment */}
+                    <div className="mb-6">
+                        <h2 className="text-2xl font-bold text-slate-900">
+                            Discussion
+                        </h2>
+                        <p className="text-sm text-slate-500 mt-1">
+                            Share updates and discuss this project with collaborators.
+                        </p>
+                    </div>
 
+                    {/* ADD COMMENT */}
                     <form
                         onSubmit={handleAddComment}
-                        className="flex gap-3 mb-8"
+                        className="flex flex-col sm:flex-row gap-3 mb-8"
                     >
-
                         <input
                             type="text"
-                            placeholder="Write a comment..."
+                            placeholder="Write something..."
                             value={commentText}
-                            onChange={(e) =>
-                                setCommentText(e.target.value)
-                            }
-                            className="flex-1 border p-3 rounded-lg"
+                            onChange={(e) => setCommentText(e.target.value)}
+                            className="flex-1 bg-slate-50 border border-slate-200 p-3 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition"
                         />
 
                         <button
                             type="submit"
-                            className="bg-cyan-500 hover:bg-cyan-600 text-white px-6 py-3 rounded-lg"
+                            className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-6 py-3 rounded-lg transition"
                         >
-                            Comment
+                            Post Comment
                         </button>
-
                     </form>
 
+                    {/* COMMENTS LIST */}
+                    <div className="space-y-4">
 
-                    {/* Comments List */}
-
-                    {comments.length === 0 ? (
-
-                        <p className="text-gray-500 text-center py-6">
-                            No comments yet.
-                        </p>
-
-                    ) : (
-
-                        <div className="space-y-4">
-
-                            {comments.map((comment) => (
-
+                        {commentsLoading ? (
+                            <p className="text-slate-500 text-center py-6">
+                                Loading comments...
+                            </p>
+                        ) : comments.length === 0 ? (
+                            <div className="text-center py-8 bg-slate-50 rounded-xl">
+                                <p className="font-semibold text-slate-700">
+                                    No comments yet
+                                </p>
+                                <p className="text-sm text-slate-500 mt-1">
+                                    Be the first to start the conversation!
+                                </p>
+                            </div>
+                        ) : (
+                            comments.map((comment) => (
                                 <div
                                     key={comment._id}
-                                    className="border rounded-xl p-4"
+                                    className="flex justify-between gap-4 p-4 bg-slate-50 border border-slate-100 rounded-xl"
                                 >
+                                    <div className="flex gap-3 min-w-0">
 
-                                    <div className="flex justify-between">
+                                        <div className="w-10 h-10 shrink-0 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold">
+                                            {(comment.user?.fullName ||
+                                                comment.user?.username ||
+                                                "U").charAt(0).toUpperCase()}
+                                        </div>
 
-                                        <div>
-
-                                            <p className="font-semibold text-gray-800">
+                                        <div className="min-w-0">
+                                            <p className="font-semibold text-slate-800">
                                                 {comment.user?.fullName ||
                                                     comment.user?.username ||
                                                     "User"}
                                             </p>
 
-                                            <p className="text-gray-600 mt-2">
+                                            <p className="text-sm text-slate-600 mt-1 break-words">
                                                 {comment.text}
                                             </p>
-
                                         </div>
-
-                                        {comment.user?._id === user?._id && (
-                                            <button
-                                                onClick={() =>
-                                                    handleDeleteComment(
-                                                        comment._id
-                                                    )
-                                                }
-                                                className="text-red-500 hover:text-red-700"
-                                            >
-                                                Delete
-                                            </button>
-                                        )}
 
                                     </div>
 
+                                    {comment.user?._id === user?._id && (
+                                        <button
+                                            onClick={() => handleDeleteComment(comment._id)}
+                                            className="text-sm text-red-500 hover:text-red-700 font-medium shrink-0"
+                                        >
+                                            Delete
+                                        </button>
+                                    )}
+
                                 </div>
+                            ))
+                        )}
 
-                            ))}
-
-                        </div>
-
-                    )}
-
+                    </div>
                 </div>
+
 
                 {/* ACTIVITY */}
 
-<div className="bg-white rounded-2xl shadow-md p-8 mt-8">
 
-    <h2 className="text-3xl font-bold mb-6">
-        Activity
-    </h2>
+                {/* ACTIVITY */}
+                <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 mt-6">
 
-    {activities.length === 0 ? (
-
-        <p className="text-gray-500 text-center py-6">
-            No activity yet.
-        </p>
-
-    ) : (
-
-        <div className="space-y-4">
-
-            {activities.map((activity) => (
-
-                <div
-                    key={activity._id}
-                    className="flex gap-4 border-b pb-4 last:border-b-0"
-                >
-
-                    <div className="text-2xl">
-                        🔔
+                    <div className="mb-7">
+                        <h2 className="text-2xl font-bold text-slate-900">
+                            Project Activity
+                        </h2>
+                        <p className="text-sm text-slate-500 mt-1">
+                            Keep track of what's happening in this project.
+                        </p>
                     </div>
 
-                    <div>
-
-                        <p className="font-semibold text-gray-800">
-                            {activity.user?.fullName ||
-                                activity.user?.username ||
-                                "User"}
+                    {activitiesLoading ? (
+                        <p className="text-slate-500 text-center py-8">
+                            Loading activity...
                         </p>
+                    ) : activities.length === 0 ? (
+                        <div className="text-center py-8 bg-slate-50 rounded-xl">
+                            <p className="font-semibold text-slate-700">
+                                No activity yet
+                            </p>
+                            <p className="text-sm text-slate-500 mt-1">
+                                Project updates will appear here.
+                            </p>
+                        </div>
+                    ) : (
+                        <div className="relative ml-2 border-l-2 border-indigo-100 pl-6 space-y-7">
 
-                        <p className="text-gray-600">
-                            {activity.description}
-                        </p>
+                            {activities.map((activity) => (
+                                <div
+                                    key={activity._id}
+                                    className="relative"
+                                >
+                                    {/* TIMELINE DOT */}
+                                    <div className="absolute -left-[33px] top-1 w-4 h-4 rounded-full bg-indigo-500 border-4 border-white shadow-sm" />
 
-                        <p className="text-sm text-gray-400 mt-1">
-                            {new Date(
-                                activity.createdAt
-                            ).toLocaleString()}
-                        </p>
+                                    <div>
+                                        <p className="font-semibold text-slate-800">
+                                            {activity.user?.fullName ||
+                                                activity.user?.username ||
+                                                "User"}
+                                        </p>
 
-                    </div>
+                                        <p className="text-slate-600 text-sm mt-1 leading-relaxed">
+                                            {activity.description}
+                                        </p>
 
+                                        <p className="text-xs text-slate-400 mt-2">
+                                            {new Date(activity.createdAt).toLocaleString()}
+                                        </p>
+                                    </div>
+                                </div>
+                            ))}
+
+                        </div>
+                    )}
                 </div>
-
-            ))}
-
-        </div>
-
-    )}
-
-</div>
 
             </div>
 
