@@ -15,16 +15,19 @@ const {
     searchProjects,
     getMyProjects,
     getBookmarkedProjects,
-    createTask,
-    getProjectTasks,
-    updateTaskStatus,
-    deleteTask,
     addComment,
     getComments,
     deleteComment,
     getProjectActivities,
 
 } = require("../controllers/projectController");
+
+const {
+    createTask,
+    getProjectTasks,
+    updateTaskStatus,
+    deleteTask,
+} = require("../controllers/taskController");
 
 router.post("/create", isAuthenticated, createProject);
 

@@ -106,64 +106,64 @@ const getProjectById = async (req, res) => {
 // Update Project
 
 const updateProject = async (req, res) => {
-  try {
-    const project = await Project.findById(req.params.id);
+    try {
+        const project = await Project.findById(req.params.id);
 
-    if (!project) {
-      return res.status(404).json({
-        success: false,
-        message: "Project Not Found",
-      });
+        if (!project) {
+            return res.status(404).json({
+                success: false,
+                message: "Project Not Found",
+            });
+        }
+
+        if (project.owner.toString() !== req.user._id.toString()) {
+            return res.status(403).json({
+                success: false,
+                message: "Unauthorized",
+            });
+        }
+
+        const allowedFields = [
+            "title",
+            "description",
+            "techStack",
+            "githubLink",
+            "liveLink",
+            "status",
+        ];
+
+        const invalidFields = Object.keys(req.body).filter(
+            (field) => !allowedFields.includes(field)
+        );
+
+        if (invalidFields.length > 0) {
+            return res.status(400).json({
+                success: false,
+                message: `Invalid fields: ${invalidFields.join(", ")}`,
+            });
+        }
+
+        for (const field of allowedFields) {
+            if (Object.prototype.hasOwnProperty.call(req.body, field)) {
+                project[field] = req.body[field];
+            }
+        }
+
+        await project.save();
+
+        return res.status(200).json({
+            success: true,
+            message: "Project Updated Successfully",
+            project,
+        });
+    } catch (error) {
+        return res.status(
+            error.name === "ValidationError" ? 400 : 500
+        ).json({
+            success: false,
+            message: error.message,
+        });
     }
-
-    if (project.owner.toString() !== req.user._id.toString()) {
-      return res.status(403).json({
-        success: false,
-        message: "Unauthorized",
-      });
-    }
-
-    const allowedFields = [
-      "title",
-      "description",
-      "techStack",
-      "githubLink",
-      "liveLink",
-      "status",
-    ];
-
-    const invalidFields = Object.keys(req.body).filter(
-      (field) => !allowedFields.includes(field)
-    );
-
-    if (invalidFields.length > 0) {
-      return res.status(400).json({
-        success: false,
-        message: `Invalid fields: ${invalidFields.join(", ")}`,
-      });
-    }
-
-    for (const field of allowedFields) {
-      if (Object.prototype.hasOwnProperty.call(req.body, field)) {
-        project[field] = req.body[field];
-      }
-    }
-
-    await project.save();
-
-    return res.status(200).json({
-      success: true,
-      message: "Project Updated Successfully",
-      project,
-    });
-  } catch (error) {
-    return res.status(
-      error.name === "ValidationError" ? 400 : 500
-    ).json({
-      success: false,
-      message: error.message,
-    });
-  }
 };
 
 // Delete Project
@@ -497,7 +497,16 @@ const updateTaskStatus = asyncHandler(async (req, res) => {
     // 5. Update status
     task.status = status;
     await task.save();
-
+    await task.populate([
+        {
+            path: "assignedTo",
+            select: "fullName username"
+        },
+        {
+            path: "createdBy",
+            select: "fullName username"
+        }
+    ]);
     return res.status(200).json({
         success: true,
         message: "Task status updated successfully",

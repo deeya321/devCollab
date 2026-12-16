@@ -24,6 +24,7 @@ const ProjectDetails = () => {
     const [tasksLoading, setTasksLoading] = useState(true);
     const [commentsLoading, setCommentsLoading] = useState(true);
     const [activitiesLoading, setActivitiesLoading] = useState(true);
+    const [draggedTaskId, setDraggedTaskId] = useState(null);
     useEffect(() => {
         fetchProject();
         fetchTasks();
@@ -129,8 +130,8 @@ const ProjectDetails = () => {
                 { status }
             );
 
-            setTasks(
-                tasks.map((task) =>
+            setTasks((prevTasks) =>
+                prevTasks.map((task) =>
                     task._id === taskId ? res.data.task : task
                 )
             );
@@ -138,7 +139,25 @@ const ProjectDetails = () => {
             toast.error(error.response?.data?.message || "Failed to update task");
         }
     };
+    const handleDragStart = (taskId) => {
+        setDraggedTaskId(taskId);
+    };
 
+    const handleDrop = async (status) => {
+        if (!draggedTaskId) return;
+
+        const task = tasks.find(
+            (task) => task._id === draggedTaskId
+        );
+
+        if (!task || task.status === status) {
+            setDraggedTaskId(null);
+            return;
+        }
+
+        await handleStatusChange(draggedTaskId, status);
+        setDraggedTaskId(null);
+    };
     const handleDeleteTask = async (taskId) => {
         if (!window.confirm("Delete this task?")) {
             return;
@@ -428,75 +447,142 @@ const ProjectDetails = () => {
                         </form>
 
                         {/* TASK LIST */}
-                        <div className="space-y-4">
+                        <div className="grid grid-cols-3 gap-3 mb-5">
+    {[
+        { label: "Total Tasks", count: tasks.length },
+        { label: "In Progress", count: tasks.filter(t => t.status === "In Progress").length },
+        { label: "Completed", count: tasks.filter(t => t.status === "Completed").length }
+    ].map((item) => (
+        <div
+            key={item.label}
+            className="bg-white border border-slate-200 rounded-xl p-4"
+        >
+            <p className="text-sm text-slate-500">{item.label}</p>
+            <p className="text-2xl font-bold text-slate-900 mt-1">
+                {item.count}
+            </p>
+        </div>
+    ))}
+</div>
+                        {/* KANBAN BOARD */}
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
 
-                            {tasksLoading ? (
-                                <p className="text-slate-500 text-center py-8">
-                                    Loading tasks...
-                                </p>
-                            ) : tasks.length === 0 ? (
-                                <div className="text-center py-10 bg-slate-50 rounded-xl border border-dashed border-slate-300">
-                                    <p className="text-slate-700 font-semibold">
-                                        No tasks yet
-                                    </p>
-                                    <p className="text-sm text-slate-500 mt-1">
-                                        Create your first task to get started.
-                                    </p>
-                                </div>
-                            ) : (
-                                tasks.map((task) => (
+                            {["Todo", "In Progress", "Completed"].map((status) => {
+
+                                const columnTasks = tasks.filter(
+                                    (task) => task.status === status
+                                );
+
+                                const styles = {
+                                    "Todo": {
+                                        header: "bg-slate-100 text-slate-700",
+                                        dot: "bg-slate-500"
+                                    },
+                                    "In Progress": {
+                                        header: "bg-blue-100 text-blue-700",
+                                        dot: "bg-blue-500"
+                                    },
+                                    "Completed": {
+                                        header: "bg-green-100 text-green-700",
+                                        dot: "bg-green-500"
+                                    }
+                                };
+
+                                return (
                                     <div
-                                        key={task._id}
-                                        className="border border-slate-200 rounded-xl p-5 hover:shadow-sm transition"
+                                        key={status}
+                                        onDragOver={(e) => e.preventDefault()}
+                                        onDrop={() => handleDrop(status)}
+                                        className={`rounded-xl p-4 min-h-[300px] border transition-all duration-200 ${draggedTaskId
+                                                ? "border-indigo-300 bg-indigo-50/50"
+                                                : "border-slate-200 bg-slate-50"
+                                            }`}
                                     >
-                                        <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4">
 
-                                            <div className="flex-1">
-                                                <h3 className="text-lg font-semibold text-slate-900">
-                                                    {task.title}
-                                                </h3>
-
-                                                {task.description && (
-                                                    <p className="text-slate-600 mt-2 text-sm leading-relaxed">
-                                                        {task.description}
-                                                    </p>
-                                                )}
-
-                                                <p className="text-sm text-slate-500 mt-3">
-                                                    Assigned to:{" "}
-                                                    <span className="font-medium text-slate-700">
-                                                        {task.assignedTo?.fullName || "Unassigned"}
-                                                    </span>
-                                                </p>
+                                        {/* COLUMN HEADER */}
+                                        <div className={`flex items-center justify-between px-3 py-2 rounded-lg mb-4 ${styles[status].header}`}>
+                                            <div className="flex items-center gap-2">
+                                                <span className={`w-2.5 h-2.5 rounded-full ${styles[status].dot}`}></span>
+                                                <h3 className="font-semibold">{status}</h3>
                                             </div>
 
-                                            <select
-                                                value={task.status}
-                                                onChange={(e) =>
-                                                    handleStatusChange(task._id, e.target.value)
-                                                }
-                                                className="border border-slate-300 bg-white rounded-lg p-2 text-sm font-medium outline-none focus:ring-2 focus:ring-indigo-500"
-                                            >
-                                                <option value="Todo">Todo</option>
-                                                <option value="In Progress">In Progress</option>
-                                                <option value="Completed">Completed</option>
-                                            </select>
-
+                                            <span className="text-sm font-semibold">
+                                                {columnTasks.length}
+                                            </span>
                                         </div>
 
-                                        {isOwner && (
-                                            <button
-                                                onClick={() => handleDeleteTask(task._id)}
-                                                className="mt-4 text-sm font-medium text-red-500 hover:text-red-700 transition"
-                                            >
-                                                Delete task
-                                            </button>
-                                        )}
+                                        {/* TASK CARDS */}
+                                        <div className="space-y-3">
+
+                                            {tasksLoading ? (
+                                                <p className="text-sm text-slate-500 text-center py-6">
+                                                    Loading tasks...
+                                                </p>
+                                            ) : columnTasks.length === 0 ? (
+                                                <p className="text-sm text-slate-400 text-center py-8 border border-dashed border-slate-300 rounded-lg">
+                                                    No tasks here
+                                                </p>
+                                            ) : (
+                                                columnTasks.map((task) => (
+                                                    <div
+                                                        key={task._id}
+                                                        draggable
+                                                        onDragStart={() => handleDragStart(task._id)}
+                                                        onDragEnd={() => setDraggedTaskId(null)}
+                                                        className={`bg-white border border-slate-200 rounded-xl p-4 shadow-sm hover:shadow-md transition cursor-grab active:cursor-grabbing ${draggedTaskId === task._id ? "opacity-40" : ""
+                                                            }`}
+                                                    >
+
+                                                        <h4 className="font-semibold text-slate-800">
+                                                            {task.title}
+                                                        </h4>
+
+                                                        {task.description && (
+                                                            <p className="text-sm text-slate-500 mt-2 leading-relaxed">
+                                                                {task.description}
+                                                            </p>
+                                                        )}
+
+                                                        <div className="mt-4 pt-3 border-t border-slate-100">
+                                                            <p className="text-xs text-slate-500">
+                                                                Assigned to
+                                                            </p>
+
+                                                            <p className="text-sm font-medium text-slate-700 mt-1">
+                                                                {task.assignedTo?.fullName || "Unassigned"}
+                                                            </p>
+                                                        </div>
+                                                        <select
+                                                            value={task.status}
+                                                            onChange={(e) =>
+                                                                handleStatusChange(task._id, e.target.value)
+                                                            }
+                                                            className="mt-3 w-full border border-slate-200 rounded-lg p-2 text-sm bg-white outline-none focus:ring-2 focus:ring-indigo-500"
+                                                        >
+                                                            <option value="Todo">Todo</option>
+                                                            <option value="In Progress">In Progress</option>
+                                                            <option value="Completed">Completed</option>
+                                                        </select>
+                                                        {isOwner && (
+                                                            <button
+                                                                onClick={() => handleDeleteTask(task._id)}
+                                                                className="mt-3 text-xs font-medium text-red-500 hover:text-red-700"
+                                                            >
+                                                                Delete task
+                                                            </button>
+                                                        )}
+
+                                                    </div>
+                                                ))
+                                            )}
+
+                                        </div>
                                     </div>
-                                ))
-                            )}
+                                );
+                            })}
 
                         </div>
+
                     </div>
                 )}
 

@@ -1,5 +1,7 @@
+
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import NotificationBell from "./NotificationBell";
 
 const Navbar = () => {
     const { user, logout } = useAuth();
@@ -58,6 +60,8 @@ const Navbar = () => {
                             {user ? user.fullName : "Guest"}
                         </span>
 
+                        <NotificationBell />
+
                         <button
                             onClick={logout}
                             className="bg-red-500 hover:bg-red-600 px-4 py-2 rounded-lg text-sm font-semibold transition"
@@ -73,6 +77,5 @@ const Navbar = () => {
         </nav>
     );
 };
-
 
 export default Navbar;

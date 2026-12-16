@@ -1,0 +1,266 @@
+
+const Task = require("../models/Task");
+const Project = require("../models/Project");
+const Notification = require("../models/Notification");
+
+const asyncHandler = require("../utils/asyncHandler");
+const ErrorHandler = require("../utils/errorHandler");
+
+
+// Create Task
+const createTask = asyncHandler(async (req, res) => {
+    const { title, description, assignedTo } = req.body;
+
+    // 1. Validate required fields
+    if (!title || typeof title !== "string" || !title.trim()) {
+        throw new ErrorHandler("Task title is required", 400);
+    }
+
+    if (description !== undefined && typeof description !== "string") {
+        throw new ErrorHandler("Invalid task description", 400);
+    }
+
+    if (
+        assignedTo !== undefined &&
+        assignedTo !== null &&
+        typeof assignedTo !== "string"
+    ) {
+        throw new ErrorHandler("Invalid assignee ID", 400);
+    }
+
+    // 2. Find project
+    const project = await Project.findById(req.params.id);
+
+    if (!project) {
+        throw new ErrorHandler("Project not found", 404);
+    }
+
+    // 3. Verify project membership
+    const userId = req.user._id.toString();
+
+    const isMember =
+        project.owner.toString() === userId ||
+        project.collaborators.some(
+            (id) => id.toString() === userId
+        );
+
+    if (!isMember) {
+        throw new ErrorHandler(
+            "You are not a member of this project",
+            403
+        );
+    }
+
+    // 4. Validate assignee
+    if (assignedTo) {
+        const isCollaborator = project.collaborators.some(
+            (id) => id.toString() === assignedTo
+        );
+
+        if (!isCollaborator) {
+            throw new ErrorHandler(
+                "Task can only be assigned to a project collaborator",
+                400
+            );
+        }
+    }
+
+    // 5. Create task
+    const task = await Task.create({
+        project: project._id,
+        title: title.trim(),
+        description: description?.trim() || "",
+        assignedTo: assignedTo || null,
+        createdBy: req.user._id,
+    });
+
+    // 6. Notify assigned collaborator
+    if (assignedTo && assignedTo !== userId) {
+        try {
+            const notification = await Notification.create({
+                recipient: assignedTo,
+                sender: req.user._id,
+                type: "TASK_ASSIGNED",
+                message: `${req.user.fullName || req.user.username} assigned you a task: ${task.title}`,
+                link: "",
+            });
+
+            const io = req.app.get("io");
+
+            if (io) {
+                io.to(assignedTo).emit("notification", notification);
+            }
+        } catch (notificationError) {
+            console.error("Notification error:", notificationError);
+        }
+    }
+
+    return res.status(201).json({
+        success: true,
+        message: "Task created successfully",
+        task,
+    });
+});
+
+
+// Get Project Tasks
+const getProjectTasks = asyncHandler(async (req, res) => {
+    const project = await Project.findById(req.params.id);
+
+    if (!project) {
+        throw new ErrorHandler("Project not found", 404);
+    }
+
+    const isMember =
+        project.owner.toString() === req.user._id.toString() ||
+        project.collaborators.some(
+            (id) => id.toString() === req.user._id.toString()
+        );
+
+    if (!isMember) {
+        throw new ErrorHandler(
+            "You are not a member of this project",
+            403
+        );
+    }
+
+    const tasks = await Task.find({
+        project: project._id,
+    })
+        .populate("assignedTo", "fullName username")
+        .populate("createdBy", "fullName username")
+        .sort({ createdAt: -1 });
+
+    return res.status(200).json({
+        success: true,
+        tasks,
+    });
+});
+
+
+// Update Task Status
+const updateTaskStatus = asyncHandler(async (req, res) => {
+    const { status } = req.body;
+
+    // 1. Validate status
+    const validStatuses = ["Todo", "In Progress", "Completed"];
+
+    if (typeof status !== "string" || !validStatuses.includes(status)) {
+        throw new ErrorHandler("Invalid task status", 400);
+    }
+
+    // 2. Find task
+    const task = await Task.findById(req.params.id);
+
+    if (!task) {
+        throw new ErrorHandler("Task not found", 404);
+    }
+
+    // 3. Find associated project
+    const project = await Project.findById(task.project);
+
+    if (!project) {
+        throw new ErrorHandler("Project not found", 404);
+    }
+
+    // 4. Verify project membership
+    const userId = req.user._id.toString();
+
+    const isMember =
+        project.owner.toString() === userId ||
+        project.collaborators.some(
+            (id) => id.toString() === userId
+        );
+
+    if (!isMember) {
+        throw new ErrorHandler("Unauthorized", 403);
+    }
+
+    // 5. Store previous status and update
+    const previousStatus = task.status;
+
+    task.status = status;
+    await task.save();
+
+    await task.populate([
+        {
+            path: "assignedTo",
+            select: "fullName username",
+        },
+        {
+            path: "createdBy",
+            select: "fullName username",
+        },
+    ]);
+
+    // 6. Notify task creator about status change
+    if (
+        previousStatus !== status &&
+        task.createdBy._id.toString() !== userId
+    ) {
+        try {
+            const notification = await Notification.create({
+                recipient: task.createdBy._id,
+                sender: req.user._id,
+                type: "TASK_STATUS_UPDATED",
+                message: `Task "${task.title}" status changed from ${previousStatus} to ${status}`,
+                link: "",
+            });
+
+            const io = req.app.get("io");
+
+            if (io) {
+                io.to(task.createdBy._id.toString()).emit(
+                    "notification",
+                    notification
+                );
+            }
+        } catch (notificationError) {
+            console.error("Notification error:", notificationError);
+        }
+    }
+
+    return res.status(200).json({
+        success: true,
+        message: "Task status updated successfully",
+        task,
+    });
+});
+
+
+// Delete Task
+const deleteTask = asyncHandler(async (req, res) => {
+    const task = await Task.findById(req.params.id);
+
+    if (!task) {
+        throw new ErrorHandler("Task not found", 404);
+    }
+
+    const project = await Project.findById(task.project);
+
+    if (!project) {
+        throw new ErrorHandler("Project not found", 404);
+    }
+
+    if (project.owner.toString() !== req.user._id.toString()) {
+        throw new ErrorHandler(
+            "Only the project owner can delete tasks",
+            403
+        );
+    }
+
+    await task.deleteOne();
+
+    return res.status(200).json({
+        success: true,
+        message: "Task deleted successfully",
+    });
+});
+
+
+module.exports = {
+    createTask,
+    getProjectTasks,
+    updateTaskStatus,
+    deleteTask,
+};
