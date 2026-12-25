@@ -17,6 +17,8 @@ const ProjectDetails = () => {
     const [title, setTitle] = useState("");
     const [description, setDescription] = useState("");
     const [assignedTo, setAssignedTo] = useState("");
+    const [priority, setPriority] = useState("Medium");
+    const [dueDate, setDueDate] = useState("");
 
     const [commentText, setCommentText] = useState("");
     const [activities, setActivities] = useState([]);
@@ -25,12 +27,60 @@ const ProjectDetails = () => {
     const [commentsLoading, setCommentsLoading] = useState(true);
     const [activitiesLoading, setActivitiesLoading] = useState(true);
     const [draggedTaskId, setDraggedTaskId] = useState(null);
+
+    const [priorityFilter, setPriorityFilter] = useState("All");
+    const [statusFilter, setStatusFilter] = useState("All");
+
+    const [sortByDeadline, setSortByDeadline] = useState(false);
+    const filteredTasks = tasks
+        .filter((task) => {
+            const matchesPriority =
+                priorityFilter === "All" ||
+                (task.priority || "Medium") === priorityFilter;
+
+            const matchesStatus =
+                statusFilter === "All" ||
+                task.status === statusFilter;
+
+            return matchesPriority && matchesStatus;
+        })
+        .sort((a, b) => {
+            if (!sortByDeadline) return 0;
+            if (!a.dueDate) return 1;
+            if (!b.dueDate) return -1;
+
+            return new Date(a.dueDate) - new Date(b.dueDate);
+        });
     useEffect(() => {
         fetchProject();
         fetchTasks();
         fetchComments();
         fetchActivities();
     }, [id]);
+
+    const completedTasks = tasks.filter(
+        (task) => task.status === "Completed"
+    ).length;
+
+    const inProgressTasks = tasks.filter(
+        (task) => task.status === "In Progress"
+    ).length;
+
+    const pendingTasks = tasks.filter(
+        (task) => task.status === "Todo"
+    ).length;
+
+    const completionPercentage = tasks.length
+        ? Math.round((completedTasks / tasks.length) * 100)
+        : 0;
+
+    const memberTaskDistribution = tasks.reduce((acc, task) => {
+        const memberName = task.assignedTo?.fullName || "Unassigned";
+
+        acc[memberName] = (acc[memberName] || 0) + 1;
+
+        return acc;
+    }, {});
 
     const fetchActivities = async () => {
         try {
@@ -106,6 +156,8 @@ const ProjectDetails = () => {
                 title,
                 description,
                 assignedTo: assignedTo || null,
+                priority,
+                dueDate: dueDate || null,
             });
 
             setTasks([res.data.task, ...tasks]);
@@ -113,6 +165,8 @@ const ProjectDetails = () => {
             setTitle("");
             setDescription("");
             setAssignedTo("");
+            setPriority("Medium");
+            setDueDate("");
 
             toast.success("Task created successfully!");
         } catch (error) {
@@ -435,6 +489,34 @@ const ProjectDetails = () => {
                                         </option>
                                     ))}
                                 </select>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <div>
+                                        <label className="block text-sm font-medium text-slate-700 mb-2">
+                                            Priority
+                                        </label>
+                                        <select
+                                            value={priority}
+                                            onChange={(e) => setPriority(e.target.value)}
+                                            className="w-full bg-white border border-slate-300 p-3 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500"
+                                        >
+                                            <option value="Low">Low</option>
+                                            <option value="Medium">Medium</option>
+                                            <option value="High">High</option>
+                                        </select>
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-sm font-medium text-slate-700 mb-2">
+                                            Due Date
+                                        </label>
+                                        <input
+                                            type="date"
+                                            value={dueDate}
+                                            onChange={(e) => setDueDate(e.target.value)}
+                                            className="w-full bg-white border border-slate-300 p-3 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500"
+                                        />
+                                    </div>
+                                </div>
 
                                 <button
                                     type="submit"
@@ -445,31 +527,170 @@ const ProjectDetails = () => {
 
                             </div>
                         </form>
+                        {/* PROJECT ANALYTICS */}
+
+                        {/* PROJECT ANALYTICS */}
+                        <div className="bg-white border border-slate-200 rounded-xl p-5 mb-6">
+
+                            <h3 className="text-lg font-bold text-slate-900 mb-5">
+                                Project Analytics
+                            </h3>
+
+                            {/* TASK SUMMARY */}
+                            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                                {[
+                                    { label: "Total Tasks", count: tasks.length },
+                                    { label: "Completed", count: completedTasks },
+                                    { label: "In Progress", count: inProgressTasks },
+                                    { label: "Pending", count: pendingTasks },
+                                ].map((item) => (
+                                    <div
+                                        key={item.label}
+                                        className="bg-slate-50 rounded-lg p-4"
+                                    >
+                                        <p className="text-sm text-slate-500">
+                                            {item.label}
+                                        </p>
+                                        <p className="text-2xl font-bold text-slate-900 mt-1">
+                                            {item.count}
+                                        </p>
+                                    </div>
+                                ))}
+                            </div>
+
+                            {/* COMPLETION PROGRESS */}
+                            <div className="mt-6">
+                                <div className="flex justify-between mb-2">
+                                    <span className="text-sm font-medium text-slate-700">
+                                        Overall Completion
+                                    </span>
+                                    <span className="text-sm font-bold text-indigo-600">
+                                        {completionPercentage}%
+                                    </span>
+                                </div>
+
+                                <div className="w-full bg-slate-200 rounded-full h-3">
+                                    <div
+                                        className="bg-indigo-600 h-3 rounded-full transition-all duration-300"
+                                        style={{ width: `${completionPercentage}%` }}
+                                    />
+                                </div>
+                            </div>
+
+                            {/* MEMBER TASK DISTRIBUTION */}
+                            <div className="mt-7">
+                                <h4 className="text-sm font-semibold text-slate-800 mb-4">
+                                    Member-wise Task Distribution
+                                </h4>
+
+                                {Object.keys(memberTaskDistribution).length === 0 ? (
+                                    <p className="text-sm text-slate-500">
+                                        No tasks available yet.
+                                    </p>
+                                ) : (
+                                    <div className="space-y-4">
+                                        {Object.entries(memberTaskDistribution).map(
+                                            ([name, count]) => (
+                                                <div key={name}>
+                                                    <div className="flex justify-between text-sm mb-1">
+                                                        <span className="text-slate-700 font-medium">
+                                                            {name}
+                                                        </span>
+
+                                                        <span className="text-slate-500">
+                                                            {count} {count === 1 ? "task" : "tasks"}
+                                                        </span>
+                                                    </div>
+
+                                                    <div className="w-full bg-slate-100 rounded-full h-2.5">
+                                                        <div
+                                                            className="bg-indigo-500 h-2.5 rounded-full transition-all duration-300"
+                                                            style={{
+                                                                width: `${tasks.length
+                                                                        ? (count / tasks.length) * 100
+                                                                        : 0
+                                                                    }%`
+                                                            }}
+                                                        />
+                                                    </div>
+                                                </div>
+                                            )
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+
+                        </div>
+
 
                         {/* TASK LIST */}
                         <div className="grid grid-cols-3 gap-3 mb-5">
-    {[
-        { label: "Total Tasks", count: tasks.length },
-        { label: "In Progress", count: tasks.filter(t => t.status === "In Progress").length },
-        { label: "Completed", count: tasks.filter(t => t.status === "Completed").length }
-    ].map((item) => (
-        <div
-            key={item.label}
-            className="bg-white border border-slate-200 rounded-xl p-4"
-        >
-            <p className="text-sm text-slate-500">{item.label}</p>
-            <p className="text-2xl font-bold text-slate-900 mt-1">
-                {item.count}
-            </p>
-        </div>
-    ))}
-</div>
+                            {[
+                                { label: "Total Tasks", count: tasks.length },
+                                { label: "In Progress", count: tasks.filter(t => t.status === "In Progress").length },
+                                { label: "Completed", count: tasks.filter(t => t.status === "Completed").length }
+                            ].map((item) => (
+                                <div
+                                    key={item.label}
+                                    className="bg-white border border-slate-200 rounded-xl p-4"
+                                >
+                                    <p className="text-sm text-slate-500">{item.label}</p>
+                                    <p className="text-2xl font-bold text-slate-900 mt-1">
+                                        {item.count}
+                                    </p>
+                                </div>
+                            ))}
+                        </div>
+                        <div className="flex flex-wrap gap-3 mb-5">
+                            <select
+                                value={priorityFilter}
+                                onChange={(e) => setPriorityFilter(e.target.value)}
+                                className="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
+                            >
+                                <option value="All">All Priorities</option>
+                                <option value="High">High Priority</option>
+                                <option value="Medium">Medium Priority</option>
+                                <option value="Low">Low Priority</option>
+                            </select>
+
+                            <select
+                                value={statusFilter}
+                                onChange={(e) => setStatusFilter(e.target.value)}
+                                className="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
+                            >
+                                <option value="All">All Statuses</option>
+                                <option value="Todo">Todo</option>
+                                <option value="In Progress">In Progress</option>
+                                <option value="Completed">Completed</option>
+                            </select>
+                            <button
+                                type="button"
+                                onClick={() => setSortByDeadline(!sortByDeadline)}
+                                className={`text-sm font-medium px-3 py-2 rounded-lg border ${sortByDeadline
+                                    ? "bg-indigo-50 text-indigo-700 border-indigo-200"
+                                    : "bg-white text-slate-600 border-slate-300"
+                                    }`}
+                            >
+                                {sortByDeadline ? "Deadline: Earliest First" : "Sort by Due Date"}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setPriorityFilter("All");
+                                    setStatusFilter("All");
+                                    setSortByDeadline(false);
+                                }}
+                                className="text-sm text-indigo-600 hover:text-indigo-800 font-medium px-2"
+                            >
+                                Clear filters
+                            </button>
+                        </div>
                         {/* KANBAN BOARD */}
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
 
                             {["Todo", "In Progress", "Completed"].map((status) => {
 
-                                const columnTasks = tasks.filter(
+                                const columnTasks = filteredTasks.filter(
                                     (task) => task.status === status
                                 );
 
@@ -494,8 +715,8 @@ const ProjectDetails = () => {
                                         onDragOver={(e) => e.preventDefault()}
                                         onDrop={() => handleDrop(status)}
                                         className={`rounded-xl p-4 min-h-[300px] border transition-all duration-200 ${draggedTaskId
-                                                ? "border-indigo-300 bg-indigo-50/50"
-                                                : "border-slate-200 bg-slate-50"
+                                            ? "border-indigo-300 bg-indigo-50/50"
+                                            : "border-slate-200 bg-slate-50"
                                             }`}
                                     >
 
@@ -536,6 +757,36 @@ const ProjectDetails = () => {
                                                         <h4 className="font-semibold text-slate-800">
                                                             {task.title}
                                                         </h4>
+                                                        <div className="flex flex-wrap items-center gap-2 mt-2">
+                                                            {/* Priority Badge */}
+                                                            <span
+                                                                className={`text-xs font-semibold px-2.5 py-1 rounded-full ${task.priority === "High"
+                                                                    ? "bg-red-100 text-red-700"
+                                                                    : task.priority === "Low"
+                                                                        ? "bg-slate-100 text-slate-700"
+                                                                        : "bg-amber-100 text-amber-700"
+                                                                    }`}
+                                                            >
+                                                                {task.priority || "Medium"} Priority
+                                                            </span>
+
+                                                            {/* Due Date */}
+                                                            {task.dueDate && (
+                                                                <span
+                                                                    className={`text-xs font-medium px-2.5 py-1 rounded-full ${task.status !== "Completed" &&
+                                                                        new Date(task.dueDate) < new Date(new Date().setHours(0, 0, 0, 0))
+                                                                        ? "bg-red-100 text-red-700"
+                                                                        : "bg-blue-50 text-blue-700"
+                                                                        }`}
+                                                                >
+                                                                    {task.status !== "Completed" &&
+                                                                        new Date(task.dueDate) < new Date(new Date().setHours(0, 0, 0, 0))
+                                                                        ? "Overdue · "
+                                                                        : "Due · "}
+                                                                    {new Date(task.dueDate).toLocaleDateString()}
+                                                                </span>
+                                                            )}
+                                                        </div>
 
                                                         {task.description && (
                                                             <p className="text-sm text-slate-500 mt-2 leading-relaxed">

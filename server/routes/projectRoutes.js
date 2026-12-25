@@ -52,12 +52,12 @@ router.get("/:id/activities", isAuthenticated, getProjectActivities);
 
 router.post("/:id/comments", isAuthenticated, addComment);
 
-router.get("/:id/comments", getComments);
+router.get("/:id/comments", isAuthenticated, getComments);
 
 router.delete("/comments/:id", isAuthenticated, deleteComment);
 
 // Project routes
-router.get("/:id", getProjectById);
+router.get("/:id", isAuthenticated, getProjectById);
 
 router.put("/update/:id", isAuthenticated, updateProject);
 

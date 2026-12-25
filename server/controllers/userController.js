@@ -24,17 +24,16 @@ const getMyProfile = async (req, res) => {
 };
 
 // Update Profile
+
 const updateProfile = async (req, res) => {
-
     try {
-
         const {
             fullName,
             bio,
             skills,
             github,
             linkedin,
-            portfolio
+            portfolio,
         } = req.body;
 
         const user = await User.findById(req.user._id);
@@ -46,35 +45,46 @@ const updateProfile = async (req, res) => {
             });
         }
 
-        if (fullName) user.fullName = fullName;
-        if (bio) user.bio = bio;
-        if (skills) {
-    user.skills = skills
-        .split(",")
-        .map(skill => skill.trim())
-        .filter(skill => skill.length > 0);
-}
-        if (github) user.github = github;
-        if (linkedin) user.linkedin = linkedin;
-        if (portfolio) user.portfolio = portfolio;
+        if (fullName !== undefined) {
+            if (!fullName.trim()) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Full name cannot be empty",
+                });
+            }
+            user.fullName = fullName.trim();
+        }
+
+        if (bio !== undefined) user.bio = bio;
+
+        if (skills !== undefined) {
+            user.skills = Array.isArray(skills)
+                ? skills.map(skill => String(skill).trim()).filter(Boolean)
+                : skills.split(",").map(skill => skill.trim()).filter(Boolean);
+        }
+
+        if (github !== undefined) user.github = github;
+        if (linkedin !== undefined) user.linkedin = linkedin;
+        if (portfolio !== undefined) user.portfolio = portfolio;
 
         await user.save();
 
-        res.status(200).json({
+        const safeUser = await User.findById(user._id).select("-password");
+
+        return res.status(200).json({
             success: true,
-            message: "Profile Updated Successfully",
-            user,
+            message: "Profile updated successfully",
+            user: safeUser,
         });
 
     } catch (error) {
+        console.error("Update profile error:", error);
 
-        res.status(500).json({
+        return res.status(500).json({
             success: false,
-            message: error.message,
+            message: "Unable to update profile",
         });
-
     }
-
 };
 
 const getDashboard = asyncHandler(async (req, res) => {

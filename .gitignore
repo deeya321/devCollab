@@ -3,11 +3,13 @@ client/node_modules/
 server/node_modules/
 
 # Environment variables
-server/.env
-client/.env
+.env
+.env.*
+!.env.example
+
+# Dependencies
+node_modules/
 
 # Build files
-client/dist/
-
-# Logs
-*.log
+dist/
+build/

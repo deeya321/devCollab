@@ -43,65 +43,77 @@ const createProject = async (req, res) => {
     }
 };
 
-// Get All Projects
+
 const getAllProjects = async (req, res) => {
     try {
+        const projects = await Project.find()
+            .select("-bookmarks")
+            .populate("owner", "fullName username profilePic")
+            .populate("collaborators", "fullName username profilePic")
+            .sort({ createdAt: -1 })
+            .lean();
 
-        const projects = await Project.find().populate(
-            "owner",
-            "fullName username profilePic"
-        );
-
-        res.status(200).json({
+        return res.status(200).json({
             success: true,
             projects,
         });
 
     } catch (error) {
+        console.error("Get all projects error:", error);
 
-        res.status(500).json({
+        return res.status(500).json({
             success: false,
-            message: error.message,
+            message: "Unable to fetch projects",
         });
-
     }
 };
 
 // Get Single Project
+
+
 const getProjectById = async (req, res) => {
     try {
-
         const project = await Project.findById(req.params.id)
-            .populate(
-                "owner",
-                "fullName username profilePic"
-            )
-            .populate(
-                "collaborators",
-                "fullName username profilePic"
-            );
+            .populate("owner", "fullName username profilePic")
+            .populate("collaborators", "fullName username profilePic");
 
         if (!project) {
             return res.status(404).json({
                 success: false,
-                message: "Project Not Found",
+                message: "Project not found",
             });
         }
 
-        res.status(200).json({
+        const userId = req.user._id.toString();
+
+        const isOwner =
+            project.owner._id.toString() === userId;
+
+        const isCollaborator = project.collaborators.some(
+            (member) => member._id.toString() === userId
+        );
+
+        if (!isOwner && !isCollaborator) {
+            return res.status(403).json({
+                success: false,
+                message: "You do not have access to this project",
+            });
+        }
+
+        return res.status(200).json({
             success: true,
             project,
         });
 
     } catch (error) {
-
-        res.status(500).json({
+        return res.status(500).json({
             success: false,
-            message: error.message,
+            message: "Unable to fetch project",
         });
-
     }
 };
+
+
 
 // Update Project
 
@@ -285,46 +297,42 @@ const toggleBookmark = asyncHandler(async (req, res) => {
 
 });
 
-const searchProjects = asyncHandler(async (req, res) => {
 
-    const keyword = req.query.keyword;
+const searchProjects = asyncHandler(async (req, res) => {
+    const keyword = req.query.keyword?.trim();
 
     if (!keyword) {
         throw new ErrorHandler("Please provide a search keyword", 400);
     }
 
+    if (keyword.length > 100) {
+        throw new ErrorHandler("Search keyword is too long", 400);
+    }
+
+    // Escape special regex characters
+    const safeKeyword = keyword.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
     const projects = await Project.find({
         $or: [
-            {
-                title: {
-                    $regex: keyword,
-                    $options: "i",
-                },
-            },
-            {
-                description: {
-                    $regex: keyword,
-                    $options: "i",
-                },
-            },
-            {
-                techStack: {
-                    $regex: keyword,
-                    $options: "i",
-                },
-            },
+            { title: { $regex: safeKeyword, $options: "i" } },
+            { description: { $regex: safeKeyword, $options: "i" } },
+            { techStack: { $regex: safeKeyword, $options: "i" } },
         ],
     })
-        .populate("owner", "fullName username")
-        .populate("collaborators", "fullName username");
+        .select("-bookmarks")
+        .populate("owner", "fullName username profilePic")
+        .populate("collaborators", "fullName username profilePic")
+        .sort({ createdAt: -1 })
+        .limit(50)
+        .lean();
 
     res.status(200).json({
         success: true,
         count: projects.length,
         projects,
     });
-
 });
+
 
 const getMyProjects = asyncHandler(async (req, res) => {
 
@@ -578,12 +586,27 @@ const addComment = asyncHandler(async (req, res) => {
 });
 
 // Get Comments
-const getComments = asyncHandler(async (req, res) => {
 
+const getComments = asyncHandler(async (req, res) => {
     const project = await Project.findById(req.params.id);
 
     if (!project) {
         throw new ErrorHandler("Project not found", 404);
+    }
+
+    const userId = req.user._id.toString();
+
+    const isOwner = project.owner.toString() === userId;
+
+    const isCollaborator = project.collaborators.some(
+        (member) => member.toString() === userId
+    );
+
+    if (!isOwner && !isCollaborator) {
+        throw new ErrorHandler(
+            "You do not have access to this project's comments",
+            403
+        );
     }
 
     const comments = await Comment.find({
@@ -596,8 +619,8 @@ const getComments = asyncHandler(async (req, res) => {
         success: true,
         comments,
     });
-
 });
+
 
 // Delete Comment
 const deleteComment = asyncHandler(async (req, res) => {

@@ -7,19 +7,27 @@ const asyncHandler = require("../utils/asyncHandler");
 const ErrorHandler = require("../utils/errorHandler");
 
 
-// Create Task
-const createTask = asyncHandler(async (req, res) => {
-    const { title, description, assignedTo } = req.body;
 
-    // 1. Validate required fields
+const createTask = asyncHandler(async (req, res) => {
+    const {
+        title,
+        description,
+        assignedTo,
+        priority,
+        dueDate,
+    } = req.body;
+
+    // 1. Validate title
     if (!title || typeof title !== "string" || !title.trim()) {
         throw new ErrorHandler("Task title is required", 400);
     }
 
+    // 2. Validate description
     if (description !== undefined && typeof description !== "string") {
         throw new ErrorHandler("Invalid task description", 400);
     }
 
+    // 3. Validate assignee
     if (
         assignedTo !== undefined &&
         assignedTo !== null &&
@@ -28,14 +36,48 @@ const createTask = asyncHandler(async (req, res) => {
         throw new ErrorHandler("Invalid assignee ID", 400);
     }
 
-    // 2. Find project
+    // 4. Validate priority
+    const validPriorities = ["Low", "Medium", "High"];
+    const taskPriority = priority ?? "Medium";
+
+    if (
+        typeof taskPriority !== "string" ||
+        !validPriorities.includes(taskPriority)
+    ) {
+        throw new ErrorHandler("Invalid task priority", 400);
+    }
+
+    // 5. Validate due date
+    let parsedDueDate = null;
+
+    if (dueDate !== undefined && dueDate !== null && dueDate !== "") {
+        if (
+            typeof dueDate !== "string" ||
+            !/^\d{4}-\d{2}-\d{2}$/.test(dueDate)
+        ) {
+            throw new ErrorHandler("Invalid due date", 400);
+        }
+
+        const date = new Date(`${dueDate}T00:00:00.000Z`);
+
+        if (
+            Number.isNaN(date.getTime()) ||
+            date.toISOString().slice(0, 10) !== dueDate
+        ) {
+            throw new ErrorHandler("Invalid due date", 400);
+        }
+
+        parsedDueDate = date;
+    }
+
+    // 6. Find project
     const project = await Project.findById(req.params.id);
 
     if (!project) {
         throw new ErrorHandler("Project not found", 404);
     }
 
-    // 3. Verify project membership
+    // 7. Verify project membership
     const userId = req.user._id.toString();
 
     const isMember =
@@ -51,7 +93,7 @@ const createTask = asyncHandler(async (req, res) => {
         );
     }
 
-    // 4. Validate assignee
+    // 8. Validate assignee
     if (assignedTo) {
         const isCollaborator = project.collaborators.some(
             (id) => id.toString() === assignedTo
@@ -65,16 +107,18 @@ const createTask = asyncHandler(async (req, res) => {
         }
     }
 
-    // 5. Create task
+    // 9. Create task
     const task = await Task.create({
         project: project._id,
         title: title.trim(),
         description: description?.trim() || "",
         assignedTo: assignedTo || null,
+        priority: taskPriority,
+        dueDate: parsedDueDate,
         createdBy: req.user._id,
     });
 
-    // 6. Notify assigned collaborator
+    // 10. Notify assigned collaborator
     if (assignedTo && assignedTo !== userId) {
         try {
             const notification = await Notification.create({

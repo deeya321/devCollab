@@ -16,13 +16,13 @@ const taskSchema = new mongoose.Schema(
             maxlength: 100,
         },
 
-
         description: {
             type: String,
             trim: true,
             default: "",
             maxlength: 1000,
         },
+
         assignedTo: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "User",
@@ -33,6 +33,17 @@ const taskSchema = new mongoose.Schema(
             type: String,
             enum: ["Todo", "In Progress", "Completed"],
             default: "Todo",
+        },
+
+        priority: {
+            type: String,
+            enum: ["Low", "Medium", "High"],
+            default: "Medium",
+        },
+
+        dueDate: {
+            type: Date,
+            default: null,
         },
 
         createdBy: {
@@ -47,4 +58,3 @@ const taskSchema = new mongoose.Schema(
 );
 
 module.exports = mongoose.model("Task", taskSchema);
-
